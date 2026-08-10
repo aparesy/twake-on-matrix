@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_view.dart';
 import 'package:fluffychat/pages/search/server_search_controller.dart';
 import 'package:fluffychat/presentation/same_type_events_builder/same_type_events_controller.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
 import 'package:fluffychat/utils/scroll_controller_extension.dart';
+import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -31,6 +34,14 @@ class ChatSearch extends StatefulWidget {
 
 class ChatSearchController extends State<ChatSearch> {
   static const _pageLimit = 20;
+
+  // Encrypted rooms are searched on-device, so this is the only place the
+  // keyword meets the message body. Share the app-wide normalization instead
+  // of comparing raw strings.
+  static const _searchOptions = SearchOptions(diacriticSensitive: false);
+
+  final _searchEngine = getIt.get<SearchEngine>();
+
   Timeline? _timeline;
 
   Room? get room => Matrix.of(context).client.getRoomById(widget.roomId);
@@ -81,7 +92,11 @@ class ChatSearchController extends State<ChatSearch> {
       sameTypeEventsBuilderController = SameTypeEventsBuilderController(
         getTimeline: getTimeline,
         searchFunc: (event) =>
-            event.isContains(serverSearchController.debouncerValue) &&
+            _searchEngine.matchesText(
+              serverSearchController.debouncerValue,
+              event.plaintextBody,
+              options: _searchOptions,
+            ) &&
             event.isSearchable,
         limit: _pageLimit,
       );
