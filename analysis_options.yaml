@@ -24,6 +24,7 @@ analyzer:
     - "**.g.dart"
     - 'docs/migration/snippets/**'
     - 'docs/migration/snippets_generated/**'
+    - 'packages/**'
 
 dart_code_metrics:
   metrics:

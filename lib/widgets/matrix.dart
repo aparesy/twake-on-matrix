@@ -44,6 +44,7 @@ import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/search/indexing/search_index_bootstrap.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
 import 'package:fluffychat/utils/uia_request_manager.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -405,6 +406,9 @@ class MatrixState extends ConsumerState<Matrix>
   final onNotification = <String, StreamSubscription>{};
   final onLoginStateChanged = <String, StreamSubscription<LoginState>>{};
   final onSyncStatusSub = <String, StreamSubscription>{};
+  // Experimental inverted-index search bootstrap. Guards `start()` so
+  // repeated client setup does not attach duplicate listeners.
+  final _searchIndexBootstrapStarted = <String>{};
   final _lastSyncErrorSentAt = <String, DateTime>{};
 
   static const _syncErrorSentryThrottle = Duration(minutes: 10);
@@ -559,6 +563,12 @@ class MatrixState extends ConsumerState<Matrix>
     onSyncStatusSub[name] ??= currentClient.onSyncStatus.stream.listen(
       (update) => _handleSyncStatusUpdate(currentClient, update),
     );
+    if (_searchIndexBootstrapStarted.add(name)) {
+      getIt.get<SearchIndexBootstrap>().start(
+        currentClient,
+        contactsManager: getIt.get<ContactsManager>(),
+      );
+    }
     if (PlatformInfos.isWeb || PlatformInfos.isLinux) {
       Future<void> initWebNotifications() async {
         if (kIsWeb) {
@@ -807,6 +817,8 @@ class MatrixState extends ConsumerState<Matrix>
     onUiaRequest.remove(name);
     await onSyncStatusSub[name]?.cancel();
     onSyncStatusSub.remove(name);
+    getIt.get<SearchIndexBootstrap>().stop(name);
+    _searchIndexBootstrapStarted.remove(name);
     final webPushListener = _webPushLocaleListener;
     if (webPushListener != null) {
       LocalizationService.currentLocale.removeListener(webPushListener);

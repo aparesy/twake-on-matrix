@@ -690,7 +690,7 @@ packages:
     source: hosted
     version: "2.2.0"
   fake_async:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: fake_async
       sha256: "5368f224a74523e8d2e7399ea1638b37aecfca824a3cc4dfdf77bf1fa905ac44"
@@ -2500,6 +2500,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.5.1"
+  porter_2_stemmer:
+    dependency: transitive
+    description:
+      name: porter_2_stemmer
+      sha256: "40374d14165022a700797689eb159bd7baed701fc7c8ca9f39dd0945366b2ed3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.2"
   pretty_qr_code:
     dependency: "direct main"
     description:
@@ -3188,6 +3196,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.12"
+  text_analysis:
+    dependency: "direct main"
+    description:
+      path: "packages/text_analysis"
+      relative: true
+    source: path
+    version: "1.0.0+2"
+  text_indexing:
+    dependency: "direct main"
+    description:
+      path: "packages/text_indexing"
+      relative: true
+    source: path
+    version: "1.0.0"
   timezone:
     dependency: transitive
     description:

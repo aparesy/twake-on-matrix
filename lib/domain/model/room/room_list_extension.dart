@@ -1,6 +1,8 @@
 import 'package:fluffychat/domain/model/room/room_extension.dart';
 import 'package:fluffychat/domain/model/search/recent_chat_model.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
+import 'package:fluffychat/utils/search/indexing/indexed_corpus.dart';
+import 'package:fluffychat/utils/search/indexing/search_shadow_comparator.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:matrix/matrix.dart';
@@ -26,6 +28,14 @@ extension RoomListExtension on List<Room> {
       ],
       options: _searchOptions,
     );
+
+    if (getIt.isRegistered<SearchShadowComparator>()) {
+      getIt.get<SearchShadowComparator>().compare(
+        IndexedCorpus.recentChats,
+        keyword,
+        matched.map((model) => model.id),
+      );
+    }
 
     return matched.take(limit ?? matched.length).toList();
   }

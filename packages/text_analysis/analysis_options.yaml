@@ -1,0 +1,7 @@
+# Vendored package: use plain Dart core lints, not this repo's stricter
+# project-wide style rules (trailing commas, avoid_print, etc.). This file
+# only exists to keep `dart analyze packages/text_analysis/lib` clean when
+# invoked directly on this vendored package; it is separate from and does not
+# affect `packages/**` being excluded from the repo-wide analyze/lint run
+# (see analysis_options.yaml at the repo root).
+include: package:lints/core.yaml
