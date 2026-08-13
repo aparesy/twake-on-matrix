@@ -1,5 +1,7 @@
 import 'package:fluffychat/data/hive/dto/contact/contact_hive_obj.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
+import 'package:fluffychat/utils/search/indexing/indexed_corpus.dart';
+import 'package:fluffychat/utils/search/indexing/search_shadow_comparator.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/data/hive/dto/contact/third_party_contact_hive_obj.dart';
@@ -335,7 +337,7 @@ extension IterableContactsExtension on Iterable<Contact> {
     final engine = getIt.get<SearchEngine>();
     const options = SearchOptions(diacriticSensitive: false);
 
-    return engine.matchAnyField(
+    final results = engine.matchAnyField(
       keyword,
       toList(),
       fieldExtractors: [
@@ -349,6 +351,16 @@ extension IterableContactsExtension on Iterable<Contact> {
       ],
       options: options,
     );
+
+    if (getIt.isRegistered<SearchShadowComparator>()) {
+      getIt.get<SearchShadowComparator>().compare(
+        IndexedCorpus.contacts,
+        keyword,
+        results.map((contact) => contact.id),
+      );
+    }
+
+    return results;
   }
 }
 

@@ -3,6 +3,8 @@
 
 import 'package:emojis/emoji.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
+import 'package:fluffychat/utils/search/indexing/indexed_corpus.dart';
+import 'package:fluffychat/utils/search/indexing/search_shadow_comparator.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/pages/chat/command_hints.dart';
@@ -100,13 +102,25 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
     if (commandMatch != null && widget.room != null) {
+      final matchedCommands = <String>[];
       for (final command in widget.room!.client.commands.keys) {
         if (engine.matchesText(commandMatch[1]!, command, options: opts)) {
+          matchedCommands.add(command);
           ret.add({'type': 'command', 'name': command});
         }
 
-        if (ret.length > maxResults) return ret;
+        if (ret.length > maxResults) break;
       }
+
+      if (getIt.isRegistered<SearchShadowComparator>()) {
+        getIt.get<SearchShadowComparator>().compare(
+          IndexedCorpus.slashCommands,
+          commandMatch[1]!,
+          matchedCommands,
+        );
+      }
+
+      if (ret.length > maxResults) return ret;
     }
     final emojiMatch = RegExp(
       r'(?:\s|^):(?:([-\w\p{L}]+)~)?([-\w\p{L}]+)$',
