@@ -15,7 +15,7 @@ import 'package:fluffychat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_event_fields.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/string_extension.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
@@ -89,7 +89,7 @@ extension LocalizedBody on Event {
   /// Synapse cannot help: `ChatSearch` scans the decrypted timeline locally
   /// with this (see `SameTypeEventsBuilderController.searchFunc`).
   bool isContains(String? searchTerm) =>
-      getIt.get<SimpleMatcher2>().matchesText(searchTerm ?? '', plaintextBody);
+      getIt.get<SimpleMatcher4>().matchesText(searchTerm ?? '', plaintextBody);
 
   bool get isSearchable =>
       messageType == MessageTypes.Text || messageType == MessageTypes.File;

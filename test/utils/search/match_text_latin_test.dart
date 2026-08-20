@@ -1,8 +1,8 @@
 // Tests the matchesText core contract: substring matching, case folding, and empty-query edge cases.
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _matcher = SimpleMatcher2();
+const _matcher = SimpleMatcher4();
 
 bool _match(String query, String candidate) =>
     _matcher.matchesText(query, candidate);

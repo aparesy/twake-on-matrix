@@ -1,10 +1,10 @@
 // Stress-tests diacritic stripping with Vietnamese: stacked marks (tone + vowel modification)
 // that NFD decomposes into multiple combining characters, all stripped to the base letter.
 // Also verifies that stripping never collapses distinct base letters into each other.
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _matcher = SimpleMatcher2();
+const _matcher = SimpleMatcher4();
 
 bool _match(String query, String candidate) =>
     _matcher.matchesText(query, candidate);

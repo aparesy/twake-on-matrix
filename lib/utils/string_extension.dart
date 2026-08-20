@@ -11,7 +11,7 @@ import 'package:matrix/matrix.dart';
 import 'package:crypto/crypto.dart';
 
 extension StringCasingExtension on String {
-  @Deprecated('Use SimpleMatcher2.fold')
+  @Deprecated('Use foldForSearch from simple_matcher_4')
   String removeDiacritics() {
     const withDia =
         'ÀÁÂÃÄÅàáâãäåÒÓÔÕÕÖØòóôõöøÈÉÊËèéêëðÇçÐÌÍÎÏìíîïÙÚÛÜùúûüÑñŠšŸÿýŽž';
@@ -228,7 +228,7 @@ extension StringCasingExtension on String {
   /// snippet.
   ///
   /// This locates the match on the *raw* string, so it finds nothing for the
-  /// accent-insensitive matches SimpleMatcher2 buys — searching `cafe` still
+  /// accent-insensitive matches folding buys — searching `cafe` still
   /// returns the message containing `café`, but the snippet then falls through
   /// to showing the start of the message rather than the matched region.
   /// Anchoring it would mean mapping match offsets back through the folding,

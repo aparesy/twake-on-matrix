@@ -2,7 +2,7 @@
 
 import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/result_extension.dart';
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -20,8 +20,8 @@ Future<void> main() async {
 
     setUp(() {
       context = MockBuildContext();
-      if (!getIt.isRegistered<SimpleMatcher2>()) {
-        getIt.registerSingleton(const SimpleMatcher2());
+      if (!getIt.isRegistered<SimpleMatcher4>()) {
+        getIt.registerSingleton(const SimpleMatcher4());
       }
     });
 

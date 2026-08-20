@@ -1,5 +1,5 @@
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:fluffychat/presentation/model/search/presentation_search.dart';
 
 Iterable<String> _nonEmpty(String? value) =>
@@ -14,7 +14,7 @@ final _mainFieldExtractors = <Iterable<String> Function(PresentationSearch)>[
 ];
 
 extension PresentationSearchExtension on PresentationSearch {
-  SimpleMatcher2 get _matcher => getIt.get<SimpleMatcher2>();
+  SimpleMatcher4 get _matcher => getIt.get<SimpleMatcher4>();
 
   bool _matchesMainFields(String keyword) =>
       _matcher.anyMatch(keyword, [this], fieldExtractors: _mainFieldExtractors);

@@ -1,6 +1,6 @@
 import 'package:fluffychat/data/hive/dto/contact/contact_hive_obj.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:fluffychat/data/hive/dto/contact/third_party_contact_hive_obj.dart';
 import 'package:fluffychat/data/model/addressbook/address_book.dart';
 import 'package:fluffychat/domain/model/contact/contact.dart';
@@ -331,7 +331,7 @@ extension SetContactExtension on Set<Contact> {
 extension IterableContactsExtension on Iterable<Contact> {
   Iterable<Contact> searchContacts(String keyword) {
     if (keyword.isEmpty) return this;
-    final matcher = getIt.get<SimpleMatcher2>();
+    final matcher = getIt.get<SimpleMatcher4>();
 
     return matcher.matchAnyField(
       keyword,

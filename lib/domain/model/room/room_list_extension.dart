@@ -1,7 +1,7 @@
 import 'package:fluffychat/domain/model/room/room_extension.dart';
 import 'package:fluffychat/domain/model/search/recent_chat_model.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:matrix/matrix.dart';
 
 extension RoomListExtension on List<Room> {
@@ -14,15 +14,16 @@ extension RoomListExtension on List<Room> {
       (room) => room.isNotSpaceAndStoryRoom() && room.isShowInChatList(),
     ).map((room) => room.toRecentChatSearchModel(matrixLocalizations)).toList();
 
-    final matched = getIt.get<SimpleMatcher2>().match(
+    // Ranked rather than filtered: `limit` used to keep an arbitrary first N,
+    // and now keeps the best N. Equal-scoring chats hold their recency order.
+    return getIt.get<SimpleMatcher4>().rank(
       keyword,
       models,
       fieldExtractors: [
         (RecentChatSearchModel m) => [m.displayName ?? ''],
         (RecentChatSearchModel m) => [m.directChatMatrixID ?? ''],
       ],
+      limit: limit,
     );
-
-    return matched.take(limit ?? matched.length).toList();
   }
 }

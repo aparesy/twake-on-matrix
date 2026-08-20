@@ -3,10 +3,10 @@
 // fields and the default toString() extractor), and special/regex-metacharacters
 // in the query (as opposed to the candidate, which is covered by the other files
 // in this directory).
-import 'package:fluffychat/utils/search/simple_matcher_2.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _matcher = SimpleMatcher2();
+const _matcher = SimpleMatcher4();
 
 List<String> _search(String query, List<String> haystack) =>
     _matcher.matchAnyField(
