@@ -15,8 +15,7 @@ import 'package:fluffychat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_event_fields.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
-import 'package:fluffychat/utils/search/search_options.dart';
+import 'package:fluffychat/utils/search/simple_matcher_2.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/string_extension.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
@@ -86,14 +85,11 @@ extension LocalizedBody on Event {
 
   bool get isCopyable => messageType == MessageTypes.Text;
 
-  bool isContains(
-    String? searchTerm, {
-    SearchMode mode = SearchMode.substring,
-  }) => getIt.get<SearchEngine>().matchesText(
-    searchTerm ?? '',
-    plaintextBody,
-    options: SearchOptions(mode: mode),
-  );
+  /// The matching predicate for in-room search of **encrypted** rooms, where
+  /// Synapse cannot help: `ChatSearch` scans the decrypted timeline locally
+  /// with this (see `SameTypeEventsBuilderController.searchFunc`).
+  bool isContains(String? searchTerm) =>
+      getIt.get<SimpleMatcher2>().matchesText(searchTerm ?? '', plaintextBody);
 
   bool get isSearchable =>
       messageType == MessageTypes.Text || messageType == MessageTypes.File;
@@ -340,7 +336,7 @@ extension LocalizedBody on Event {
 
     return Theme.of(
       context,
-    ).extension<LinagoraTextThemeExtension>()!.bodyMedium3.copyWith(
+    ).extension<LinagoraTextThemeExtension>()!.bodyMedium4.copyWith(
       color: redacted
           ? LinagoraRefColors.material().tertiary[30]
           : Theme.of(context).colorScheme.onSurface,
