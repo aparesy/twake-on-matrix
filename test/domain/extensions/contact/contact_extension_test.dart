@@ -5,13 +5,13 @@ import 'package:fluffychat/domain/model/extensions/contact/contact_extension.dar
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_contact.dart';
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_hash_details_response.dart';
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_third_party_contact.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/simple_matcher_1.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
 void main() {
   setUp(() {
-    getIt.registerSingleton(const SearchEngine());
+    getIt.registerSingleton(const SimpleMatcher1());
   });
 
   tearDown(() {
@@ -401,13 +401,17 @@ void main() {
       expect(results.first.id, 'contact1');
     });
 
-    test('searchContacts should match despite diacritics', () {
+    // SimpleMatcher1 does not fold diacritics — that is the accepted cost of
+    // keeping matching and highlighting on the same raw string. Folding is
+    // SimpleMatcher 2's problem.
+    test('searchContacts should not match across diacritics', () {
       final contacts = [
         const Contact(id: 'contact1', displayName: 'Élodie'),
         const Contact(id: 'contact2', displayName: 'Bob'),
       ];
-      expect(contacts.searchContacts('elodie').length, 1);
-      expect(contacts.searchContacts('Elodie').length, 1);
+      expect(contacts.searchContacts('elodie'), isEmpty);
+      expect(contacts.searchContacts('Elodie'), isEmpty);
+      expect(contacts.searchContacts('élodie').length, 1);
     });
 
     test('searchContacts should not match when keyword matches nothing', () {
