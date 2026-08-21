@@ -1,6 +1,6 @@
 import 'package:debounce_throttle/debounce_throttle.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +27,7 @@ mixin SearchRecentChat {
   }) {
     if (keyword.isNotEmpty) {
       final matrixLocals = MatrixLocals(L10n.of(context)!);
-      recentlyChatsNotifier.value = getIt.get<SearchEngine>().match(
+      recentlyChatsNotifier.value = getIt.get<IndexedMatcher1>().match(
         keyword,
         filteredRoomsForAll,
         fieldExtractors: [

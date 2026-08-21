@@ -162,7 +162,10 @@ import 'package:fluffychat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:fluffychat/utils/manager/upload_manager/upload_worker_queue.dart';
 import 'package:fluffychat/utils/power_level_manager.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/emoji_corpus.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:emojis/emoji.dart';
 import 'package:get_it/get_it.dart';
 import 'package:matrix/matrix.dart';
 
@@ -204,6 +207,20 @@ class GetItInitializer {
     NetworkConnectivityDI().bind();
     getIt.registerSingleton(ResponsiveUtils());
     getIt.registerSingleton(const SearchEngine());
+    // SearchEngine stays registered: IndexedMatcher1 holds it as the fallback
+    // engine and as the `matchesText` implementation.
+    getIt.registerSingleton(IndexedMatcher1(getIt.get<SearchEngine>()));
+    // Emoji names never change for the life of the process, so this index is
+    // built once and never invalidated. It is the one corpus where eager build
+    // at launch is unambiguously correct and the cache never misses.
+    final matcher = getIt.get<IndexedMatcher1>();
+    matcher.markStatic(Emoji);
+    matcher.warm(Emoji.all(), fieldExtractors: emojiFieldExtractors);
+    // Slash commands are also static-tier (spec), but they cannot be warmed
+    // here: `client.commands.keys` needs a `Client`, which DI does not have
+    // at this point. `String` is used as a corpus type only by the
+    // slash-command call site, so marking it static is safe.
+    matcher.markStatic(String);
     getIt.registerSingleton(TwakeEventDispatcher());
     getIt.registerLazySingleton<StorageScannerService>(
       () => const IsolateStorageScannerService(),

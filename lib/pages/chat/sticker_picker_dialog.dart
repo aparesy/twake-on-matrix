@@ -1,5 +1,5 @@
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/widgets/avatar/avatar.dart';
 import 'package:flutter/material.dart';
@@ -22,27 +22,40 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
   String? searchFilter;
 
   @override
+  void initState() {
+    getIt.get<IndexedMatcher1>().acquireSurface();
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    getIt.get<IndexedMatcher1>().releaseSurface();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final stickerPacks = widget.room.getImagePacks(ImagePackUsage.sticker);
     final packSlugs = stickerPacks.keys.toList();
-    final engine = getIt.get<SearchEngine>();
+    final matcher = getIt.get<IndexedMatcher1>();
     const opts = SearchOptions(diacriticSensitive: false);
 
     // ignore: prefer_function_declarations_over_variables
     final packBuilder = (BuildContext context, int packIndex) {
       final pack = stickerPacks[packSlugs[packIndex]]!;
-      final filteredImagePackImageEntried = pack.images.entries.toList();
-      if (searchFilter?.isNotEmpty ?? false) {
-        filteredImagePackImageEntried.removeWhere(
-          (e) =>
-              !engine.matchesText(searchFilter!, e.key, options: opts) &&
-              !engine.matchesText(
-                searchFilter!,
-                e.value.body ?? '',
-                options: opts,
-              ),
-        );
-      }
+      final filteredImagePackImageEntried = (searchFilter?.isNotEmpty ?? false)
+          ? matcher.matchAnyField(
+              searchFilter!,
+              pack.images.entries.toList(),
+              fieldExtractors: [
+                (MapEntry<String, ImagePackImageContent> e) => [e.key],
+                (MapEntry<String, ImagePackImageContent> e) => [
+                  e.value.body ?? '',
+                ],
+              ],
+              options: opts,
+            )
+          : pack.images.entries.toList();
       final imageKeys = filteredImagePackImageEntried
           .map((e) => e.key)
           .toList();

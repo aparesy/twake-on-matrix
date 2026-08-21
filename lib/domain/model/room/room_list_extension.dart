@@ -1,7 +1,7 @@
 import 'package:fluffychat/domain/model/room/room_extension.dart';
 import 'package:fluffychat/domain/model/search/recent_chat_model.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:matrix/matrix.dart';
 
@@ -17,7 +17,7 @@ extension RoomListExtension on List<Room> {
       (room) => room.isNotSpaceAndStoryRoom() && room.isShowInChatList(),
     ).map((room) => room.toRecentChatSearchModel(matrixLocalizations)).toList();
 
-    final matched = getIt.get<SearchEngine>().match(
+    final matched = getIt.get<IndexedMatcher1>().match(
       keyword,
       models,
       fieldExtractors: [
@@ -27,6 +27,8 @@ extension RoomListExtension on List<Room> {
       options: _searchOptions,
     );
 
+    // Results arrive scored, so `limit` now keeps the best N rather than an
+    // arbitrary first N.
     return matched.take(limit ?? matched.length).toList();
   }
 }
