@@ -3,7 +3,7 @@ import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/pages/profile_info/profile_info_body/profile_info_body.dart';
 import 'package:fluffychat/pages/profile_info/profile_info_page.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -99,7 +99,7 @@ extension UserExtension on User {
 extension IterableUsersExtension on Iterable<User> {
   List<User> searchUsers(String keyword) {
     if (keyword.isEmpty) return toList();
-    return getIt.get<IndexedMatcher1>().matchAnyField<User>(
+    return getIt.get<IndexedMatcher2>().matchAnyField<User>(
       keyword,
       toList(),
       fieldExtractors: [

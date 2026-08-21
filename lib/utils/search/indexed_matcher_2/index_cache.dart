@@ -23,9 +23,11 @@ class _CacheKey {
 /// *pack* is a separate population of that same `T` — a per-`T` cache would
 /// thrash as the user moves between packs.
 ///
-/// Two tiers. The discard-on-close rule exists for the memory and staleness of
-/// *user data*; emoji names and slash commands are neither, so they survive
-/// [clearSession] and are dropped only by [clearAll] (logout, `clearCache()`).
+/// Two tiers, both held for the life of the process. The session tier is
+/// bounded by [capacity]; the static tier — emoji names, slash commands — is
+/// exempt from that eviction, because a population derived from constants can
+/// neither grow stale nor be worth rebuilding. Nothing else empties either
+/// tier: only [clearAll] (logout, `clearCache()`) does.
 class IndexCache {
   static const int capacity = 8;
 
@@ -70,17 +72,12 @@ class IndexCache {
   bool isPoisoned(Type type, int fingerprint) =>
       _poisoned.contains(_CacheKey(type, fingerprint));
 
-  /// Drops user-data indexes. Called when the last search surface closes.
-  ///
-  /// Deliberately leaves `_poisoned` alone: a reliably-throwing population
-  /// must be logged once, not once per session.
-  void clearSession() {
-    _session.clear();
-  }
-
   /// Drops everything. Called on logout and `clearCache()`.
+  ///
+  /// The only exit from the cache other than [capacity] eviction — session
+  /// indexes are otherwise held for the life of the process.
   void clearAll() {
-    clearSession();
+    _session.clear();
     _static.clear();
     _poisoned.clear();
   }

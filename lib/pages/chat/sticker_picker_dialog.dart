@@ -1,5 +1,5 @@
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/widgets/avatar/avatar.dart';
 import 'package:flutter/material.dart';
@@ -22,22 +22,10 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
   String? searchFilter;
 
   @override
-  void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    getIt.get<IndexedMatcher1>().releaseSurface();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final stickerPacks = widget.room.getImagePacks(ImagePackUsage.sticker);
     final packSlugs = stickerPacks.keys.toList();
-    final matcher = getIt.get<IndexedMatcher1>();
+    final matcher = getIt.get<IndexedMatcher2>();
     const opts = SearchOptions(diacriticSensitive: false);
 
     // ignore: prefer_function_declarations_over_variables

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/pages/settings_dashboard/settings_blocked_users/settings_blocked_users_search_state.dart';
@@ -93,7 +93,7 @@ class SettingsIgnoreListController extends State<BlockedUsers>
       return;
     }
 
-    final searchResults = getIt.get<IndexedMatcher1>().matchAnyField<Profile>(
+    final searchResults = getIt.get<IndexedMatcher2>().matchAnyField<Profile>(
       searchTerm,
       blockedUsers,
       fieldExtractors: [
@@ -172,7 +172,6 @@ class SettingsIgnoreListController extends State<BlockedUsers>
 
   @override
   void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
     listenBlockedUsers();
     textEditingController.addListener(
       () => setDebouncerValue(textEditingController.text),
@@ -193,7 +192,6 @@ class SettingsIgnoreListController extends State<BlockedUsers>
     textEditingController.dispose();
     inputFocus.dispose();
     searchUserResults.dispose();
-    getIt.get<IndexedMatcher1>().releaseSurface();
     super.dispose();
   }
 

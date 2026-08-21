@@ -5,7 +5,7 @@ import 'package:fluffychat/domain/model/extensions/contact/contact_extension.dar
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_contact.dart';
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_hash_details_response.dart';
 import 'package:fluffychat/modules/federation_identity_lookup/domain/models/federation_third_party_contact.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -14,7 +14,7 @@ void main() {
   setUp(() {
     const searchEngine = SearchEngine();
     getIt.registerSingleton(searchEngine);
-    getIt.registerSingleton(IndexedMatcher1(searchEngine));
+    getIt.registerSingleton(IndexedMatcher2(searchEngine));
   });
 
   tearDown(() {

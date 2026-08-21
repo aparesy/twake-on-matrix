@@ -3,8 +3,8 @@
 
 import 'package:emojis/emoji.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/emoji_corpus.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/emoji_corpus.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/pages/chat/command_hints.dart';
 import 'package:fluffychat/pages/chat/input_bar/focus_suggestion_controller.dart';
@@ -96,7 +96,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     );
     final List<Map<String, String?>> ret = <Map<String, String?>>[];
     const maxResults = 30;
-    final matcher = getIt.get<IndexedMatcher1>();
+    final matcher = getIt.get<IndexedMatcher2>();
     const opts = SearchOptions(diacriticSensitive: false);
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);

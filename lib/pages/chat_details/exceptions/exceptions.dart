@@ -12,7 +12,6 @@ import 'package:fluffychat/pages/chat_details/exceptions/exceptions_search_state
 import 'package:fluffychat/pages/chat_details/exceptions/exceptions_view.dart';
 import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -96,7 +95,6 @@ class ExceptionsController extends State<Exceptions>
 
   @override
   void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
     _powerLevelsSubscription = widget.room.powerLevelsChanged.listen((_) {
       initialExceptions();
     });
@@ -118,7 +116,6 @@ class ExceptionsController extends State<Exceptions>
     textEditingController.dispose();
     inputFocus.dispose();
     searchUserResults.dispose();
-    getIt.get<IndexedMatcher1>().releaseSurface();
   }
 
   @override

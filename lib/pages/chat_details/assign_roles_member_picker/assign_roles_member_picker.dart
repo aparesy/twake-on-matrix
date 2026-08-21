@@ -12,7 +12,6 @@ import 'package:fluffychat/pages/chat_details/assign_roles_member_picker/selecte
 import 'package:fluffychat/pages/chat_details/assign_roles_role_picker/role_picker_type_enum.dart';
 import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -137,7 +136,6 @@ class AssignRolesPickerController extends State<AssignRolesMemberPicker>
 
   @override
   void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
     initialAssignRoles();
     textEditingController.addListener(
       () => setDebouncerValue(textEditingController.text),
@@ -155,7 +153,6 @@ class AssignRolesPickerController extends State<AssignRolesMemberPicker>
     inputFocus.dispose();
     searchUserResults.dispose();
     selectedUsersMapChangeNotifier.dispose();
-    getIt.get<IndexedMatcher1>().releaseSurface();
     super.dispose();
   }
 
