@@ -1,3 +1,4 @@
+import 'fuzzy_match.dart';
 import 'search_options.dart';
 import 'steps/diacritic_strip_step.dart';
 import 'steps/lower_case_step.dart';
@@ -31,6 +32,9 @@ class SearchEngine {
           return value == normNeedle;
         case SearchMode.substring:
           return value.contains(normNeedle);
+        case SearchMode.fuzzy:
+          return value.contains(normNeedle) ||
+              fuzzyMatches(value, normNeedle);
       }
     }
 

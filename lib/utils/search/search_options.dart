@@ -2,8 +2,16 @@ import 'steps/diacritic_strip_step.dart';
 
 export 'steps/diacritic_strip_step.dart' show UnicodeDecomposition;
 
-// Can be extended in the future, e.g. with fuzzy matching.
-enum SearchMode { exact, substring }
+enum SearchMode {
+  exact,
+  substring,
+
+  /// [substring], widened to forgive typos: a value also matches when any of
+  /// its words is within a bounded edit distance of the needle. Widening
+  /// rather than replacing means switching a call site to [fuzzy] can only
+  /// add results, never drop one that matches under [substring].
+  fuzzy,
+}
 
 class SearchOptions {
   final bool caseSensitive;
