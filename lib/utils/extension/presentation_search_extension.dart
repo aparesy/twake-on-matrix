@@ -3,7 +3,13 @@ import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/presentation/model/search/presentation_search.dart';
 
-const _searchOptions = SearchOptions(diacriticSensitive: false);
+/// Contact search is the one surface wired to [SearchMode.fuzzy], so a typo in
+/// a name still finds the person. Fuzzy widens substring rather than replacing
+/// it, so nothing that matched before stops matching.
+const _searchOptions = SearchOptions(
+  diacriticSensitive: false,
+  mode: SearchMode.fuzzy,
+);
 
 Iterable<String> _nonEmpty(String? value) =>
     (value == null || value.isEmpty) ? const [] : [value];
