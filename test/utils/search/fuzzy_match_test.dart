@@ -1,3 +1,4 @@
+import 'package:fluffychat/utils/search/fuzzy_match.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,13 @@ void main() {
 
     test('a three-character needle still matches as a substring', () {
       expect(matches('jea', 'Jean'), isTrue);
+    });
+
+    // Zero edits forgiven is still a match at distance zero, independently of
+    // the `contains` that the engine ORs in front of this.
+    test('an exact word matches at a threshold of zero', () {
+      expect(fuzzyMatches('bob dupont', 'bob'), isTrue);
+      expect(fuzzyMatches('bob dupont', 'bab'), isFalse);
     });
   });
 
