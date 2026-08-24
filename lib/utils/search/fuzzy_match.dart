@@ -1,9 +1,8 @@
-/// Typo-tolerant matching for [SearchMode.fuzzy].
-///
-/// Deliberately small and dependency-free: enough to show that fuzzy matching
-/// is workable in this engine, not a ranking system. There is no score here —
-/// a value either clears the threshold or it does not.
+/// Typo-tolerant matching for [SearchMode.fuzzy]: a value matches when any of
+/// its individual words is within a bounded edit distance of the needle.
 library;
+
+import 'dart:math';
 
 /// Splits on anything that is not a letter or a digit, so trailing
 /// punctuation is not charged as an edit. `Dupont, Jean` yields
@@ -31,7 +30,6 @@ int fuzzyThreshold(int length) {
 /// decides whether contact search feels typo-tolerant.
 bool fuzzyMatches(String value, String needle) {
   final threshold = fuzzyThreshold(needle.length);
-  if (threshold == 0) return false;
 
   for (final word in value.split(_wordBoundary)) {
     if (word.isEmpty) continue;
@@ -51,6 +49,7 @@ bool fuzzyMatches(String value, String needle) {
 /// Returns early once every cell of a row exceeds [cutoff], since the caller
 /// only cares whether the distance clears the threshold.
 int _editDistance(String a, String b, int cutoff) {
+  // Worst case complexity is O(n*m) but most of the time it will stop early
   final rows = a.length + 1;
   final cols = b.length + 1;
 
@@ -59,15 +58,17 @@ int _editDistance(String a, String b, int cutoff) {
   var beforePrevious = List<int>.filled(cols, 0);
 
   for (var i = 1; i < rows; i++) {
+    // The way the dp works is that we compute the distance from a[0...i] to b[0...j]
     current[0] = i;
     var best = current[0];
 
     for (var j = 1; j < cols; j++) {
-      final substitution = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
-      var cost = _min3(
-        current[j - 1] + 1,
-        previous[j] + 1,
+      final substitution = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1)
+          ? 0
+          : 1; // a.codeUnitAt(i-1) is more efficient than a[i-1]
+      var cost = min(
         previous[j - 1] + substitution,
+        min(current[j - 1] + 1, previous[j] + 1),
       );
 
       if (i > 1 &&
@@ -91,9 +92,4 @@ int _editDistance(String a, String b, int cutoff) {
   }
 
   return previous[cols - 1];
-}
-
-int _min3(int a, int b, int c) {
-  final ab = a < b ? a : b;
-  return ab < c ? ab : c;
 }

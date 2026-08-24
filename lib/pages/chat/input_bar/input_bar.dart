@@ -96,12 +96,21 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     );
     final List<Map<String, String?>> ret = <Map<String, String?>>[];
     const maxResults = 30;
+    const suggestionOpts = SearchOptions(
+      diacriticSensitive: false,
+      mode: SearchMode.fuzzy,
+    );
+    final engine = getIt.get<SearchEngine>();
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
     if (commandMatch != null && widget.room != null) {
-      final commandSearch = commandMatch[1]!.toLowerCase();
+      final commandSearch = commandMatch[1]!;
       for (final command in widget.room!.client.commands.keys) {
-        if (command.contains(commandSearch)) {
+        if (engine.matchesText(
+          commandSearch,
+          command,
+          options: suggestionOpts,
+        )) {
           ret.add({'type': 'command', 'name': command});
         }
 
@@ -118,7 +127,11 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
-            if (emote.key.toLowerCase().contains(emoteSearch)) {
+            if (engine.matchesText(
+              emoteSearch,
+              emote.key,
+              options: suggestionOpts,
+            )) {
               ret.add({
                 'type': 'emote',
                 'name': emote.key,
@@ -138,7 +151,11 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         }
       } else if (emotePacks[packSearch] != null) {
         for (final emote in emotePacks[packSearch]!.images.entries) {
-          if (emote.key.toLowerCase().contains(emoteSearch)) {
+          if (engine.matchesText(
+            emoteSearch,
+            emote.key,
+            options: suggestionOpts,
+          )) {
             ret.add({
               'type': 'emote',
               'name': emote.key,
@@ -156,14 +173,14 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         }
       }
       // aside of emote packs, also propose normal (tm) unicode emojis
-      final matchingUnicodeEmojis = Emoji.all()
-          .where(
-            (element) => [
-              element.name,
-              ...element.keywords,
-            ].any((element) => element.toLowerCase().contains(emoteSearch)),
-          )
-          .toList();
+      final matchingUnicodeEmojis = engine.matchAnyField(
+        emoteSearch,
+        Emoji.all(),
+        fieldExtractors: [
+          (Emoji emoji) => [emoji.name, ...emoji.keywords],
+        ],
+        options: suggestionOpts,
+      );
       // sort by the index of the search term in the name in order to have
       // best matches first
       // (thanks for the hint by github.com/nextcloud/circles devs)
@@ -172,11 +189,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         final indexB = b.name.indexOf(emoteSearch);
         if (indexA == -1 || indexB == -1) {
           if (indexA == indexB) return 0;
-          if (indexA == -1) {
-            return 1;
-          } else {
-            return 0;
-          }
+          return indexA == -1 ? 1 : -1;
         }
         return indexA.compareTo(indexB);
       });
@@ -201,26 +214,33 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
 
     final userMatch = RegExp(userMentionsRegex).firstMatch(searchText);
     if (userMatch != null && widget.room != null) {
-      final userSearch = userMatch[1]!.toLowerCase();
+      final userSearch = userMatch[1]!;
       final users = widget.room!
           .getParticipants()
           .where((user) => user.senderId != widget.room!.client.userID)
           .toList();
-      for (final user in users) {
-        if ((user.displayName != null &&
-                (user.displayName!.toLowerCase().contains(userSearch) ||
-                    slugify(
-                      user.displayName!.toLowerCase(),
-                    ).contains(userSearch))) ||
-            user.id.split(':')[0].toLowerCase().contains(userSearch)) {
-          ret.add({
-            'type': 'user',
-            'mxid': user.id,
-            'mention': user.mention,
-            'displayname': user.displayName,
-            'avatar_url': user.avatarUrl?.toString(),
-          });
-        }
+      final matchedUsers = engine.matchAnyField(
+        userSearch,
+        users,
+        fieldExtractors: [
+          (User user) => [
+            if (user.displayName != null) ...[
+              user.displayName!,
+              slugify(user.displayName!),
+            ],
+          ],
+          (User user) => [user.id.split(':')[0]],
+        ],
+        options: suggestionOpts,
+      );
+      for (final user in matchedUsers) {
+        ret.add({
+          'type': 'user',
+          'mxid': user.id,
+          'mention': user.mention,
+          'displayname': user.displayName,
+          'avatar_url': user.avatarUrl?.toString(),
+        });
         if (ret.length > maxResults) {
           break;
         }
@@ -232,8 +252,6 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     ).firstMatch(searchText);
     if (roomMatch != null && widget.room != null) {
       final roomSearch = roomMatch[1]!;
-      const roomOpts = SearchOptions(diacriticSensitive: false);
-      final engine = getIt.get<SearchEngine>();
       final eligibleRooms = widget.room!.client.rooms
           .where((r) => r.getState(EventTypes.RoomTombstone) == null)
           .toList();
@@ -252,7 +270,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
           },
           (Room room) => [room.name],
         ],
-        options: roomOpts,
+        options: suggestionOpts,
       );
       for (final r in matchedRooms) {
         ret.add({

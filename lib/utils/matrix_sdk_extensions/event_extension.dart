@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/domain/matrix_events/event_type_rules.dart';
 import 'package:fluffychat/domain/model/extensions/string_extension.dart';
 import 'package:fluffychat/domain/model/room/room_extension.dart';
@@ -14,6 +15,8 @@ import 'package:fluffychat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_event_fields.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/string_extension.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
@@ -83,8 +86,14 @@ extension LocalizedBody on Event {
 
   bool get isCopyable => messageType == MessageTypes.Text;
 
-  bool isContains(String? searchTerm) =>
-      plaintextBody.toLowerCase().contains(searchTerm?.toLowerCase() ?? '');
+  bool isContains(
+    String? searchTerm, {
+    SearchMode mode = SearchMode.substring,
+  }) => getIt.get<SearchEngine>().matchesText(
+    searchTerm ?? '',
+    plaintextBody,
+    options: SearchOptions(mode: mode),
+  );
 
   bool get isSearchable =>
       messageType == MessageTypes.Text || messageType == MessageTypes.File;
