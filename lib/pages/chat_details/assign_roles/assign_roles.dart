@@ -21,7 +21,6 @@ import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/utils/dialog/twake_dialog.dart';
 import 'package:fluffychat/utils/extension/value_notifier_extension.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
 import 'package:fluffychat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:flutter/cupertino.dart';
@@ -273,7 +272,6 @@ class AssignRolesController extends State<AssignRoles>
 
   @override
   void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
     _powerLevelsSubscription = widget.room.powerLevelsChanged.listen((event) {
       Logs().d(
         "AssignRolesController::initState: powerLevelsChanged event: $event",
@@ -303,7 +301,6 @@ class AssignRolesController extends State<AssignRoles>
     selectedUsersMapChangeNotifier.dispose();
     enableSelectMembersMobileNotifier.dispose();
     _banUserSubscription?.cancel();
-    getIt.get<IndexedMatcher1>().releaseSurface();
     super.dispose();
   }
 

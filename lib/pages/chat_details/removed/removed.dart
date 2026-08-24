@@ -14,7 +14,6 @@ import 'package:fluffychat/pages/chat_details/removed/removed_view.dart';
 import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/utils/dialog/twake_dialog.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -139,7 +138,6 @@ class RemovedController extends State<Removed> with SearchDebouncerMixin {
 
   @override
   void initState() {
-    getIt.get<IndexedMatcher1>().acquireSurface();
     initialRemoved();
     textEditingController.addListener(
       () => setDebouncerValue(textEditingController.text),
@@ -157,7 +155,6 @@ class RemovedController extends State<Removed> with SearchDebouncerMixin {
     textEditingController.dispose();
     inputFocus.dispose();
     searchUserResults.dispose();
-    getIt.get<IndexedMatcher1>().releaseSurface();
     super.dispose();
   }
 

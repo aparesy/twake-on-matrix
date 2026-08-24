@@ -44,7 +44,7 @@ import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/twake_snackbar.dart';
 import 'package:fluffychat/utils/uia_request_manager.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -692,7 +692,7 @@ class MatrixState extends ConsumerState<Matrix>
     // Indexes are not client-scoped, so a partial logout must clear too:
     // otherwise the departing account's contacts stay in an index the
     // remaining accounts keep querying. Rebuilds are lazy.
-    getIt.get<IndexedMatcher1>().clearAll();
+    getIt.get<IndexedMatcher2>().clearAll();
 
     if (PlatformInfos.isIOS) {
       backgroundPush?.cancelKeychainSyncForClient(currentClient);
@@ -1389,7 +1389,7 @@ class MatrixState extends ConsumerState<Matrix>
     // Indexes are not client-scoped, so a partial logout must clear too:
     // otherwise the departing account's contacts stay in an index the
     // remaining accounts keep querying. Rebuilds are lazy.
-    getIt.get<IndexedMatcher1>().clearAll();
+    getIt.get<IndexedMatcher2>().clearAll();
 
     matrixState.reSyncContacts();
     await matrixState.cancelListenSynchronizeContacts();

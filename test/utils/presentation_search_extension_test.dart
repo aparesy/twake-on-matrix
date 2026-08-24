@@ -1,7 +1,7 @@
 import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/domain/model/contact/contact.dart';
 import 'package:fluffychat/presentation/model/contact/presentation_contact.dart';
-import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_2/indexed_matcher_2.dart';
 import 'package:fluffychat/utils/search/search_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluffychat/presentation/model/search/presentation_search.dart';
@@ -12,7 +12,7 @@ void main() {
   setUp(() {
     const searchEngine = SearchEngine();
     getIt.registerSingleton(searchEngine);
-    getIt.registerSingleton(IndexedMatcher1(searchEngine));
+    getIt.registerSingleton(IndexedMatcher2(searchEngine));
   });
 
   tearDown(() {

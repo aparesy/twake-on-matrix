@@ -18,17 +18,16 @@ import 'lunr_index.dart';
 /// folds diacritics, and matches by term rather than substring. Falling back
 /// whenever options were non-default would mean the index never ran at all,
 /// since every corpus call site passes `diacriticSensitive: false`.
-class IndexedMatcher1 {
+class IndexedMatcher2 {
   final SearchEngine _fallback;
   final IndexCache _cache = IndexCache();
   final Set<Type> _staticTypes = {};
 
-  int _openSurfaces = 0;
+  IndexedMatcher2(this._fallback);
 
-  IndexedMatcher1(this._fallback);
-
-  /// Marks `T` as derived from constants, so its index survives
-  /// [releaseSurface] and is dropped only by [clearAll].
+  /// Marks `T` as exempt from [IndexCache.capacity] eviction, so its index is
+  /// dropped only by [clearAll]. For populations derived from constants, which
+  /// can neither grow stale nor be worth rebuilding.
   void markStatic(Type type) => _staticTypes.add(type);
 
   /// Builds `T`'s index ahead of the first search. Pass exactly the haystack
@@ -45,19 +44,11 @@ class IndexedMatcher1 {
     _build<T>(haystack, fieldExtractors, fingerprint);
   }
 
-  void acquireSurface() => _openSurfaces++;
-
-  /// Drops session indexes once the last search surface closes.
-  void releaseSurface() {
-    if (_openSurfaces > 0) _openSurfaces--;
-    if (_openSurfaces == 0) _cache.clearSession();
-  }
-
   /// Drops every index. Call on logout and `clearCache()`.
-  void clearAll() {
-    _openSurfaces = 0;
-    _cache.clearAll();
-  }
+  ///
+  /// The only way an index leaves the cache other than [IndexCache.capacity]
+  /// eviction: indexes are built once and held for the life of the process.
+  void clearAll() => _cache.clearAll();
 
   /// One candidate is not a corpus, so there is nothing to index. Structural,
   /// not an optimisation.
@@ -168,7 +159,7 @@ class IndexedMatcher1 {
     } catch (error, stackTrace) {
       // Never surface a search failure. Stop retrying this population and let
       // SearchEngine keep answering it.
-      debugPrint('IndexedMatcher1: build failed for $T: $error\n$stackTrace');
+      debugPrint('IndexedMatcher2: build failed for $T: $error\n$stackTrace');
       _cache.poison(T, fingerprint);
     }
   }
