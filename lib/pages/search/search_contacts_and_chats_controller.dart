@@ -17,6 +17,7 @@ import 'package:fluffychat/utils/extension/presentation_search_extension.dart';
 import 'package:fluffychat/utils/extension/value_notifier_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +42,13 @@ class SearchContactsAndChatsController
 
   final recentAndContactsNotifier = ValueNotifier<List<PresentationSearch>>([]);
 
+  // `init()` is scheduled from a post-frame callback by the caller and may
+  // never run if the widget is unmounted first. Track locally whether we
+  // actually acquired the surface so `dispose()` releases it only if we did
+  // - otherwise it would steal a release from a different, still-open
+  // surface sharing the same process-wide IndexedMatcher1 singleton.
+  bool _acquiredSearchSurface = false;
+
   final isShowChatsAndContactsNotifier = ValueNotifier(false);
 
   @override
@@ -58,6 +66,8 @@ class SearchContactsAndChatsController
   List<Room> get _rooms => client.rooms;
 
   Future<void> init() async {
+    getIt.get<IndexedMatcher1>().acquireSurface();
+    _acquiredSearchSurface = true;
     discoveryInformationNotifier.value = Matrix.of(
       context,
     ).loginHomeserverSummary?.discoveryInformation;
@@ -226,5 +236,9 @@ class SearchContactsAndChatsController
   void dispose() {
     disposeDebouncer();
     recentAndContactsNotifier.dispose();
+    if (_acquiredSearchSurface) {
+      _acquiredSearchSurface = false;
+      getIt.get<IndexedMatcher1>().releaseSurface();
+    }
   }
 }

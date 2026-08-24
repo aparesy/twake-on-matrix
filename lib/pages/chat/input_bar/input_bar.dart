@@ -3,7 +3,8 @@
 
 import 'package:emojis/emoji.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/emoji_corpus.dart';
+import 'package:fluffychat/utils/search/indexed_matcher_1/indexed_matcher_1.dart';
 import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/pages/chat/command_hints.dart';
 import 'package:fluffychat/pages/chat/input_bar/focus_suggestion_controller.dart';
@@ -95,18 +96,24 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     );
     final List<Map<String, String?>> ret = <Map<String, String?>>[];
     const maxResults = 30;
-    final engine = getIt.get<SearchEngine>();
+    final matcher = getIt.get<IndexedMatcher1>();
     const opts = SearchOptions(diacriticSensitive: false);
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
     if (commandMatch != null && widget.room != null) {
-      for (final command in widget.room!.client.commands.keys) {
-        if (engine.matchesText(commandMatch[1]!, command, options: opts)) {
-          ret.add({'type': 'command', 'name': command});
-        }
-
-        if (ret.length > maxResults) return ret;
+      final commands = widget.room!.client.commands.keys.toList();
+      final matched = matcher.match(
+        commandMatch[1]!,
+        commands,
+        fieldExtractors: [
+          (String c) => [c],
+        ],
+        options: opts,
+      );
+      for (final command in matched.take(maxResults)) {
+        ret.add({'type': 'command', 'name': command});
       }
+      if (ret.length >= maxResults) return ret;
     }
     final emojiMatch = RegExp(
       r'(?:\s|^):(?:([-\w\p{L}]+)~)?([-\w\p{L}]+)$',
@@ -118,69 +125,59 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       final emotePacks = widget.room!.getImagePacks(ImagePackUsage.emoticon);
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
-          for (final emote in pack.value.images.entries) {
-            if (engine.matchesText(emoteSearch, emote.key, options: opts)) {
-              ret.add({
-                'type': 'emote',
-                'name': emote.key,
-                'pack': pack.key,
-                'pack_avatar_url': pack.value.pack.avatarUrl?.toString(),
-                'pack_display_name': pack.value.pack.displayName ?? pack.key,
-                'mxc': emote.value.url.toString(),
-              });
-            }
-            if (ret.length > maxResults) {
-              break;
-            }
-          }
-          if (ret.length > maxResults) {
-            break;
-          }
-        }
-      } else if (emotePacks[packSearch] != null) {
-        for (final emote in emotePacks[packSearch]!.images.entries) {
-          if (engine.matchesText(emoteSearch, emote.key, options: opts)) {
+          final matched = matcher.matchAnyField(
+            emoteSearch,
+            pack.value.images.entries.toList(),
+            fieldExtractors: [
+              (MapEntry<String, ImagePackImageContent> e) => [e.key],
+            ],
+            options: opts,
+          );
+          for (final emote in matched) {
             ret.add({
               'type': 'emote',
               'name': emote.key,
-              'pack': packSearch,
-              'pack_avatar_url': emotePacks[packSearch]!.pack.avatarUrl
-                  ?.toString(),
-              'pack_display_name':
-                  emotePacks[packSearch]!.pack.displayName ?? packSearch,
+              'pack': pack.key,
+              'pack_avatar_url': pack.value.pack.avatarUrl?.toString(),
+              'pack_display_name': pack.value.pack.displayName ?? pack.key,
               'mxc': emote.value.url.toString(),
             });
+            if (ret.length > maxResults) break;
           }
-          if (ret.length > maxResults) {
-            break;
-          }
+          if (ret.length > maxResults) break;
+        }
+      } else if (emotePacks[packSearch] != null) {
+        final matched = matcher.matchAnyField(
+          emoteSearch,
+          emotePacks[packSearch]!.images.entries.toList(),
+          fieldExtractors: [
+            (MapEntry<String, ImagePackImageContent> e) => [e.key],
+          ],
+          options: opts,
+        );
+        for (final emote in matched) {
+          ret.add({
+            'type': 'emote',
+            'name': emote.key,
+            'pack': packSearch,
+            'pack_avatar_url': emotePacks[packSearch]!.pack.avatarUrl
+                ?.toString(),
+            'pack_display_name':
+                emotePacks[packSearch]!.pack.displayName ?? packSearch,
+            'mxc': emote.value.url.toString(),
+          });
+          if (ret.length > maxResults) break;
         }
       }
       // aside of emote packs, also propose normal (tm) unicode emojis
-      final matchingUnicodeEmojis = Emoji.all()
-          .where(
-            (element) => [
-              element.name,
-              ...element.keywords,
-            ].any((kw) => engine.matchesText(emoteSearch, kw, options: opts)),
-          )
-          .toList();
-      // sort by the index of the search term in the name in order to have
-      // best matches first
-      // (thanks for the hint by github.com/nextcloud/circles devs)
-      matchingUnicodeEmojis.sort((a, b) {
-        final indexA = a.name.indexOf(emoteSearch);
-        final indexB = b.name.indexOf(emoteSearch);
-        if (indexA == -1 || indexB == -1) {
-          if (indexA == indexB) return 0;
-          if (indexA == -1) {
-            return 1;
-          } else {
-            return 0;
-          }
-        }
-        return indexA.compareTo(indexB);
-      });
+      // Scored by lunr, which replaces the previous sort by
+      // `name.indexOf(emoteSearch)` (inherited from nextcloud/circles).
+      final matchingUnicodeEmojis = matcher.matchAnyField(
+        emoteSearch,
+        Emoji.all(),
+        fieldExtractors: emojiFieldExtractors,
+        options: opts,
+      );
       for (final emoji in matchingUnicodeEmojis) {
         ret.add({
           'type': 'emoji',
@@ -207,28 +204,24 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
           .getParticipants()
           .where((user) => user.senderId != widget.room!.client.userID)
           .toList();
-      for (final user in users) {
-        if (engine.matchesText(
-              userMatch[1]!,
-              user.displayName ?? '',
-              options: opts,
-            ) ||
-            engine.matchesText(
-              userMatch[1]!,
-              user.id.split(':')[0],
-              options: opts,
-            )) {
-          ret.add({
-            'type': 'user',
-            'mxid': user.id,
-            'mention': user.mention,
-            'displayname': user.displayName,
-            'avatar_url': user.avatarUrl?.toString(),
-          });
-        }
-        if (ret.length > maxResults) {
-          break;
-        }
+      final matched = matcher.matchAnyField(
+        userMatch[1]!,
+        users,
+        fieldExtractors: [
+          (User user) => [user.displayName ?? ''],
+          (User user) => [user.id.split(':')[0]],
+        ],
+        options: opts,
+      );
+      for (final user in matched) {
+        ret.add({
+          'type': 'user',
+          'mxid': user.id,
+          'mention': user.mention,
+          'displayname': user.displayName,
+          'avatar_url': user.avatarUrl?.toString(),
+        });
+        if (ret.length > maxResults) break;
       }
     }
     final roomMatch = RegExp(
@@ -240,7 +233,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       final eligibleRooms = widget.room!.client.rooms
           .where((r) => r.getState(EventTypes.RoomTombstone) == null)
           .toList();
-      final matchedRooms = engine.matchAnyField(
+      final matchedRooms = matcher.matchAnyField(
         roomSearch,
         eligibleRooms,
         fieldExtractors: [

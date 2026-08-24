@@ -1912,6 +1912,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.2"
+  lunr:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: e75f769113cdc8f761c9b448dddf56524e55d163
+      resolved-ref: e75f769113cdc8f761c9b448dddf56524e55d163
+      url: "https://github.com/sjhorn/lunr.git"
+    source: git
+    version: "2.3.11"
   macos_ui:
     dependency: transitive
     description:
