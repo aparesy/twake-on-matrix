@@ -1,17 +1,12 @@
 import 'package:fluffychat/utils/search/fuzzy_match.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
-import 'package:fluffychat/utils/search/search_options.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const engine = SearchEngine();
-  const fuzzy = SearchOptions(
-    diacriticSensitive: false,
-    mode: SearchMode.fuzzy,
-  );
+  const matcher = SimpleMatcher4();
 
   bool matches(String needle, String value) =>
-      engine.matchesText(needle, value, options: fuzzy);
+      matcher.matchesText(needle, value);
 
   group('typos within the threshold match', () {
     test('a substitution is forgiven', () {
@@ -46,8 +41,8 @@ void main() {
     });
   });
 
-  // The deck's open question: false positives dominate below four characters,
-  // so short needles are not fuzzed at all.
+  // False positives dominate below four characters, so short needles are not
+  // fuzzed at all.
   group('short needles do not fuzz', () {
     test('a typo in a three-character needle is not forgiven', () {
       expect(matches('jen', 'Jean'), isFalse);
@@ -58,7 +53,7 @@ void main() {
     });
 
     // Zero edits forgiven is still a match at distance zero, independently of
-    // the `contains` that the engine ORs in front of this.
+    // the `contains` that the matcher ORs in front of this.
     test('an exact word matches at a threshold of zero', () {
       expect(fuzzyMatches('bob dupont', 'bob'), isTrue);
       expect(fuzzyMatches('bob dupont', 'bab'), isFalse);
@@ -83,8 +78,8 @@ void main() {
     });
   });
 
-  // Fuzzy widens substring rather than replacing it, so flipping a call site
-  // to fuzzy can only add results, never drop one that matches today.
+  // Fuzzy widens substring rather than replacing it, so nothing that matched
+  // on a plain `contains` stops matching.
   group('fuzzy widens substring rather than replacing it', () {
     test('an infix still matches', () {
       expect(matches('melie', 'Amelie'), isTrue);
@@ -92,19 +87,6 @@ void main() {
 
     test('a prefix of a longer word still matches', () {
       expect(matches('wonder', 'wonderland'), isTrue);
-    });
-  });
-
-  group('existing modes are untouched', () {
-    test('substring stays exact about typos', () {
-      expect(
-        engine.matchesText(
-          'wondrland',
-          'wonderland',
-          options: const SearchOptions(diacriticSensitive: false),
-        ),
-        isFalse,
-      );
     });
   });
 }

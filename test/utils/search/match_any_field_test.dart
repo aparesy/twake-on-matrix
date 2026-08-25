@@ -19,6 +19,7 @@ List<String> _search(String query, List<String> haystack) =>
 
 void main() {
   _testDefaults();
+  _testMultiTokenOr();
   _testFieldExtractors();
   _testVariableLengthFields();
   _testMatch();
@@ -56,6 +57,39 @@ void _testDefaults() {
       final result = _search('JOHN', ['John Smith', 'Jane Doe']);
 
       expect(result, ['John Smith']);
+    });
+  });
+}
+
+void _testMultiTokenOr() {
+  group('multi-token queries are an OR', () {
+    test('should keep an item that matches only one of the tokens', () {
+      final result = _search('jean dupont', [
+        'Dupont, Jean',
+        'Jean Martin',
+        'Marie Dupont',
+        'Bob Smith',
+      ]);
+
+      expect(result, ['Dupont, Jean', 'Jean Martin', 'Marie Dupont']);
+    });
+
+    test('should keep items whose tokens land in different fields', () {
+      final items = [
+        {'name': 'Alice', 'email': 'alice@example.com'},
+        {'name': 'Bob', 'email': 'bob@other.org'},
+      ];
+
+      final result = _matcher.matchAnyField(
+        'alice other.org',
+        items,
+        fieldExtractors: [
+          (Map<String, String> m) => [m['name'] ?? ''],
+          (Map<String, String> m) => [m['email'] ?? ''],
+        ],
+      );
+
+      expect(result, items);
     });
   });
 }

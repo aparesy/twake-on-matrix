@@ -1,17 +1,13 @@
+import '../fuzzy_match.dart';
 import 'text_folding.dart';
 
 final _whitespace = RegExp(r'\s+');
 
 /// A search query, folded and split into whitespace-separated tokens.
 ///
-/// Tokens are satisfied in any order and may land in different fields, and
-/// **every** token must be found for the query to match — matches are not
-/// admitted by how many tokens hit.
-///
-/// The last token needs no special treatment even though it is usually still
-/// being typed: tokens are tested with `contains`, which already subsumes
-/// prefix. That stops being true for a matcher that compares tokens exactly,
-/// which is the indexed case.
+/// Tokens are satisfied in any order, may land in different fields, and **any**
+/// one of them is enough to match — a multi-word query reads as an OR, so
+/// typing a second word widens the results rather than narrowing them.
 class QueryTokens {
   final List<String> tokens;
 
@@ -28,17 +24,21 @@ class QueryTokens {
   /// An empty or all-whitespace query, which matches everything.
   bool get isEmpty => tokens.isEmpty;
 
-  bool get isNotEmpty => tokens.isNotEmpty;
+  /// Whether any token hits `foldedText`.
+  bool anyAppearIn(String foldedText) =>
+      tokens.any((token) => _hits(foldedText, token));
 
-  int get length => tokens.length;
-
-  /// Whether every token appears somewhere in `foldedText`.
-  bool allAppearIn(String foldedText) => tokens.every(foldedText.contains);
-
-  /// Whether every token appears in at least one of `foldedFields`.
-  bool allAppearInAnyOf(List<String> foldedFields) {
-    return tokens.every(
-      (token) => foldedFields.any((field) => field.contains(token)),
+  /// Whether any token hits at least one of `foldedFields`.
+  bool anyAppearInAnyOf(List<String> foldedFields) {
+    return tokens.any(
+      (token) => foldedFields.any((field) => _hits(field, token)),
     );
   }
+
+  /// Substring first, then typo tolerance — [fuzzyMatches] only widens.
+  /// Both arguments are already folded, which is what it expects. Tokens under
+  /// four characters are not fuzzed (see [fuzzyThreshold]), so typing a prefix
+  /// behaves exactly as substring matching does.
+  static bool _hits(String foldedField, String token) =>
+      foldedField.contains(token) || fuzzyMatches(foldedField, token);
 }

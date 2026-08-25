@@ -1,5 +1,5 @@
-/// Typo-tolerant matching for [SearchMode.fuzzy]: a value matches when any of
-/// its individual words is within a bounded edit distance of the needle.
+/// Typo tolerance for the matcher: a value matches when any of its individual
+/// words is within a bounded edit distance of the needle.
 library;
 
 import 'dart:math';
@@ -22,8 +22,8 @@ int fuzzyThreshold(int length) {
 
 /// Whether any word of [value] is within [fuzzyThreshold] edits of [needle].
 ///
-/// Both are expected to be normalized already — the engine applies its
-/// case and diacritic pipeline before calling this.
+/// Both are expected to be folded already — the matcher applies
+/// [foldForSearch] before calling this.
 ///
 /// Compares per word rather than against the whole field: `dupnt` is one edit
 /// from `Dupont` but eight from `Dupont, Jean`, and it is the former that

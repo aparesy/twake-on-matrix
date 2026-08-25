@@ -6,7 +6,6 @@ import 'package:fluffychat/pages/search/server_search_controller.dart';
 import 'package:fluffychat/presentation/same_type_events_builder/same_type_events_controller.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/responsive/responsive_utils.dart';
-import 'package:fluffychat/utils/search/search_options.dart';
 import 'package:fluffychat/utils/scroll_controller_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
@@ -77,47 +76,19 @@ class ChatSearchController extends State<ChatSearch> {
     }
   }
 
-  /// The substring pass found nothing for the current keyword, so the search
-  /// has been retried forgiving typos. Reset whenever the keyword changes, and
-  /// held for the rest of that keyword's pagination so [loadMore] keeps using
-  /// the predicate that produced the page before it.
-  bool _fuzzyFallback = false;
-
   void _initSearchInsideChat() {
     if (room?.encrypted == true) {
       sameTypeEventsBuilderController = SameTypeEventsBuilderController(
         getTimeline: getTimeline,
         searchFunc: (event) =>
-            event.isContains(
-              serverSearchController.debouncerValue,
-              mode: _fuzzyFallback ? SearchMode.fuzzy : SearchMode.substring,
-            ) &&
+            event.isContains(serverSearchController.debouncerValue) &&
             event.isSearchable,
         limit: _pageLimit,
       );
-      sameTypeEventsBuilderController!.emptyNotifier.addListener(
-        _retryEncryptedSearchFuzzily,
-      );
     }
-  }
-
-  void _retryEncryptedSearchFuzzily() {
-    final controller = sameTypeEventsBuilderController;
-    if (controller == null ||
-        _fuzzyFallback ||
-        !controller.emptyNotifier.value) {
-      return;
-    }
-    if (serverSearchController.debouncerValue.length <
-        AppConfig.chatRoomSearchKeywordMin) {
-      return;
-    }
-    _fuzzyFallback = true;
-    controller.refresh(force: true);
   }
 
   void _listenSearchEncryptedMessage(String keyword) {
-    _fuzzyFallback = false;
     if (keyword.length >= AppConfig.chatRoomSearchKeywordMin) {
       sameTypeEventsBuilderController?.refresh(force: true);
     } else {
@@ -148,9 +119,6 @@ class ChatSearchController extends State<ChatSearch> {
   void dispose() {
     textEditingController.dispose();
     scrollController.dispose();
-    sameTypeEventsBuilderController?.emptyNotifier.removeListener(
-      _retryEncryptedSearchFuzzily,
-    );
     sameTypeEventsBuilderController?.dispose();
     serverSearchController.dispose();
     super.dispose();

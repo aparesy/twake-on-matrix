@@ -14,16 +14,17 @@ extension RoomListExtension on List<Room> {
       (room) => room.isNotSpaceAndStoryRoom() && room.isShowInChatList(),
     ).map((room) => room.toRecentChatSearchModel(matrixLocalizations)).toList();
 
-    // Ranked rather than filtered: `limit` used to keep an arbitrary first N,
-    // and now keeps the best N. Equal-scoring chats hold their recency order.
-    return getIt.get<SimpleMatcher4>().rank(
+    final matched = getIt.get<SimpleMatcher4>().matchAnyField(
       keyword,
       models,
       fieldExtractors: [
         (RecentChatSearchModel m) => [m.displayName ?? ''],
         (RecentChatSearchModel m) => [m.directChatMatrixID ?? ''],
       ],
-      limit: limit,
     );
+
+    // Filtered, not ranked: matches hold the recency order they arrived in,
+    // so `limit` keeps the first N of that order.
+    return limit == null ? matched : matched.take(limit).toList();
   }
 }

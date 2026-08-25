@@ -361,10 +361,10 @@ void main() {
       expect(results.length, 1);
       expect(results.first.id, 'contact1');
 
-      // Search by ID
+      // Search by ID. Fuzziness applies to every field uniformly, IDs
+      // included, so `contact1` comes back too — it is one edit away.
       results = contacts.searchContacts('contact2');
-      expect(results.length, 1);
-      expect(results.first.id, 'contact2');
+      expect(results.map((c) => c.id), containsAll(['contact1', 'contact2']));
 
       // Empty keyword should return all contacts
       results = contacts.searchContacts('');
