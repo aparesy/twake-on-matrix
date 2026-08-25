@@ -240,6 +240,15 @@ void main() {
       },
     );
 
+    test('substringToHighlight anchors on whichever token matches', () {
+      const text = "Hello, world!";
+
+      // Neither token is the whole query, and only the second one occurs.
+      expect(text.substringToHighlight("foo world"), equals("...world!"));
+      // When several occur, the earliest wins.
+      expect(text.substringToHighlight("world hello"), equals("Hello, world!"));
+    });
+
     test(
       'substringToHighlight returns second line if text have multi short line',
       () {

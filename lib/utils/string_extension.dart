@@ -224,19 +224,39 @@ extension StringCasingExtension on String {
     return substring(0, maxCharacters);
   }
 
+  /// The earliest offset at which any whitespace-separated token of
+  /// [highlightText] occurs, or `-1` when none of them do.
+  ///
+  /// Per token rather than on the whole query, because the matcher ORs the
+  /// tokens: they need not be adjacent, in order, or all present. Seeking the
+  /// query as one literal finds nothing for any multi-word search, which drops
+  /// every such snippet back to the start of the message.
+  int _earliestTokenIndex(String highlightText) {
+    final haystack = toLowerCase();
+    var earliest = -1;
+    for (final token in highlightText.toLowerCase().split(RegExp(r'\s+'))) {
+      if (token.isEmpty) continue;
+      final index = haystack.indexOf(token);
+      if (index < 0) continue;
+      if (earliest < 0 || index < earliest) earliest = index;
+    }
+
+    return earliest;
+  }
+
   /// Crops a message body so the match sits near the top of the search
   /// snippet.
   ///
   /// This locates the match on the *raw* string, so it finds nothing for the
-  /// accent-insensitive matches folding buys — searching `cafe` still
-  /// returns the message containing `café`, but the snippet then falls through
-  /// to showing the start of the message rather than the matched region.
-  /// Anchoring it would mean mapping match offsets back through the folding,
-  /// which is the machinery the SimpleMatcher series deliberately does not
-  /// build; an index that reports positions is what fixes this properly.
+  /// accent-insensitive or typo-tolerant matches the matcher buys — searching
+  /// `cafe` still returns the message containing `café`, but the snippet then
+  /// falls through to showing the start of the message rather than the matched
+  /// region. Anchoring those would mean mapping match offsets back through the
+  /// folding, which is the machinery the SimpleMatcher series deliberately does
+  /// not build; an index that reports positions is what fixes this properly.
   String substringToHighlight(String highlightText, {int prefixLength = 0}) {
     if (prefixLength < 0) return this;
-    final index = toLowerCase().indexOf(highlightText.toLowerCase());
+    final index = _earliestTokenIndex(highlightText);
     if (index > prefixLength) {
       final enterIndex = substring(
         index - prefixLength,
