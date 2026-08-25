@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/di/global/get_it_initializer.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:fluffychat/pages/search/search_debouncer_mixin.dart';
 import 'package:fluffychat/pages/settings_dashboard/settings_blocked_users/settings_blocked_users_search_state.dart';
 import 'package:fluffychat/presentation/extensions/client_extension.dart';
@@ -91,12 +92,14 @@ class SettingsIgnoreListController extends State<BlockedUsers>
       return;
     }
 
-    final searchResults = blockedUsers.where((user) {
-      return (user.displayName ?? '').toLowerCase().contains(
-            searchTerm.toLowerCase(),
-          ) ||
-          (user.userId).toLowerCase().contains(searchTerm.toLowerCase());
-    }).toList();
+    final searchResults = getIt.get<SimpleMatcher4>().matchAnyField<Profile>(
+      searchTerm,
+      blockedUsers,
+      fieldExtractors: [
+        (user) => [user.displayName ?? ''],
+        (user) => [user.userId],
+      ],
+    );
 
     Logs().d(
       "BlockedUsersController::handleSearchResults: $searchTerm, results: ${searchResults.length}",

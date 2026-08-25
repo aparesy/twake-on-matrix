@@ -3,8 +3,7 @@
 
 import 'package:emojis/emoji.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
-import 'package:fluffychat/utils/search/search_engine.dart';
-import 'package:fluffychat/utils/search/search_options.dart';
+import 'package:fluffychat/utils/search/simple_matcher_4/simple_matcher_4.dart';
 import 'package:fluffychat/pages/chat/command_hints.dart';
 import 'package:fluffychat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:fluffychat/pages/chat/input_bar/focus_suggestion_list.dart';
@@ -96,21 +95,13 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     );
     final List<Map<String, String?>> ret = <Map<String, String?>>[];
     const maxResults = 30;
-    const suggestionOpts = SearchOptions(
-      diacriticSensitive: false,
-      mode: SearchMode.fuzzy,
-    );
-    final engine = getIt.get<SearchEngine>();
+    final matcher = getIt.get<SimpleMatcher4>();
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
     if (commandMatch != null && widget.room != null) {
       final commandSearch = commandMatch[1]!;
       for (final command in widget.room!.client.commands.keys) {
-        if (engine.matchesText(
-          commandSearch,
-          command,
-          options: suggestionOpts,
-        )) {
+        if (matcher.matchesText(commandSearch, command)) {
           ret.add({'type': 'command', 'name': command});
         }
 
@@ -127,11 +118,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
-            if (engine.matchesText(
-              emoteSearch,
-              emote.key,
-              options: suggestionOpts,
-            )) {
+            if (matcher.matchesText(emoteSearch, emote.key)) {
               ret.add({
                 'type': 'emote',
                 'name': emote.key,
@@ -151,11 +138,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         }
       } else if (emotePacks[packSearch] != null) {
         for (final emote in emotePacks[packSearch]!.images.entries) {
-          if (engine.matchesText(
-            emoteSearch,
-            emote.key,
-            options: suggestionOpts,
-          )) {
+          if (matcher.matchesText(emoteSearch, emote.key)) {
             ret.add({
               'type': 'emote',
               'name': emote.key,
@@ -173,13 +156,12 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         }
       }
       // aside of emote packs, also propose normal (tm) unicode emojis
-      final matchingUnicodeEmojis = engine.matchAnyField(
+      final matchingUnicodeEmojis = matcher.matchAnyField(
         emoteSearch,
         Emoji.all(),
         fieldExtractors: [
           (Emoji emoji) => [emoji.name, ...emoji.keywords],
         ],
-        options: suggestionOpts,
       );
       // sort by the index of the search term in the name in order to have
       // best matches first
@@ -219,7 +201,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
           .getParticipants()
           .where((user) => user.senderId != widget.room!.client.userID)
           .toList();
-      final matchedUsers = engine.matchAnyField(
+      final matchedUsers = matcher.matchAnyField(
         userSearch,
         users,
         fieldExtractors: [
@@ -231,7 +213,6 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
           ],
           (User user) => [user.id.split(':')[0]],
         ],
-        options: suggestionOpts,
       );
       for (final user in matchedUsers) {
         ret.add({
@@ -255,7 +236,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       final eligibleRooms = widget.room!.client.rooms
           .where((r) => r.getState(EventTypes.RoomTombstone) == null)
           .toList();
-      final matchedRooms = engine.matchAnyField(
+      final matchedRooms = matcher.matchAnyField(
         roomSearch,
         eligibleRooms,
         fieldExtractors: [
@@ -270,7 +251,6 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
           },
           (Room room) => [room.name],
         ],
-        options: suggestionOpts,
       );
       for (final r in matchedRooms) {
         ret.add({
