@@ -975,27 +975,62 @@ void main() {
 
 - [ ] **Step 2: Run against the negotiated backend**
 
-Run: `flutter test integration_test_capability/search_web_benchmark_test.dart -d chrome`
-Expected: PASS, with three `debugPrint` lines captured.
+`flutter test -d chrome` does NOT work for `integration_test`-based files on
+Flutter 3.38.9 — it fails with "Web devices are not supported for integration
+tests yet". Task 5 established the working form; use it verbatim:
 
-- [ ] **Step 3: Run against the forced IndexedDB fallback**
+```bash
+# chromedriver comes from Task 5's scripts/fetch_chromedriver.sh, in .tools/
+./.tools/chromedriver --port=4444 &
+curl -s http://localhost:4444/status     # expect "ChromeDriver ready"
 
-Re-run in a browser context without OPFS (a private window, or Firefox, whose
-OPFS support differs). The aim is a number for the fallback path specifically,
-since that is the risk being measured.
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test_capability/search_web_benchmark_test.dart \
+  -d chrome \
+  --headless \
+  --web-port=7360
+```
 
-Run: `flutter test integration_test_capability/search_web_benchmark_test.dart -d chrome --web-browser-flag="--incognito"`
-Expected: PASS, with a different `BACKEND:` line.
+`test_driver/integration_test.dart` already exists in the repo (from an earlier
+Synapse integration-test commit) — do not create or modify it.
+
+Expected: PASS, with the three `debugPrint` lines captured.
+
+**Known quirk:** `flutter drive --headless` does not self-terminate here. Both
+the Task 5 implementer and its reviewer had to kill it by hand. Expect to kill
+the drive process and the chromedriver once the output is captured — and do not
+use a `pkill` pattern that also matches your own shell's command line, which
+kills the shell running it.
+
+- [ ] **Step 3: There is no OPFS comparison to make — record why**
+
+The plan originally called for a second run forcing the IndexedDB fallback, to
+contrast against OPFS. **That contrast does not exist here, and the reason
+matters more than the measurement would have.**
+
+Task 5's probe reported `WasmStorageImplementation.sharedIndexedDb` with missing
+features `dedicatedWorkersInSharedWorkers` and `sharedArrayBuffers`. OPFS's fast
+path needs cross-origin isolation (COOP/COEP response headers), which this app
+is not served with. So the "fallback" is not a fallback at all here — it is the
+only path web users get, in development and production alike.
+
+Do **not** try to force, simulate or approximate OPFS. Instead record in the
+report that the single measured backend is what actually ships, and that
+reaching OPFS is a hosting decision (adding COOP/COEP headers), not a code
+change in this repo.
 
 - [ ] **Step 4: Record the numbers**
 
-In the design doc §9.2, replace "the fallback is materially slower and that
-difference should be measured, not assumed" with the actual measurements: the
-backend negotiated in each case, insert time for 5000 rows, and mean query time.
+In the design doc §9.2, add the actual measurements beside the backend finding
+Task 5 already recorded there: insert time for 5000 rows, and mean query time,
+against `sharedIndexedDb`.
 
 Compare the query figure against spec §11's gate — **query p95 under 10ms at
-5000 documents**. If the fallback misses it, say so explicitly in §10 and raise
-it; do not quietly accept a number that fails a stated gate.
+5000 documents**. This gate is now load-bearing rather than informational: we
+are measuring the path real users are on, not a degraded contingency. If it
+misses, say so explicitly in §10 and raise it; do not quietly accept a number
+that fails a stated gate, and do not re-run until you get a number you like.
 
 - [ ] **Step 5: Commit**
 
