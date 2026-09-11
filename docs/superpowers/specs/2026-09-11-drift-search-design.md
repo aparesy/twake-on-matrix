@@ -485,6 +485,18 @@ Drift on web runs sqlite3 compiled to WASM. Required:
   this deployment does not set them. Whether the production web deployment
   sets those headers — and therefore whether real users get OPFS or the slow
   fallback — is unconfirmed and carries into a later phase.
+  **Throughput measured in phase 0 (Task 6),** against the only backend
+  reachable here (`sharedIndexedDb` — there is no OPFS to contrast against in
+  this deployment; see §10). 5000-row insert (single `db.batch`): **538ms**.
+  50-query FTS5 MATCH + `bm25()` ORDER BY + LIMIT 20 loop against those 5000
+  rows: **mean 7.23ms, p95 8.0ms** (computed by nearest-rank over the 50
+  per-query timings; the slowest single query was an outlier at 36.1ms, the
+  rest clustered 6.1–8.5ms). Measured via `flutter drive -d chrome --headless`
+  in **debug mode** (release-mode `flutter drive` was not attempted), so this
+  figure is pessimistic relative to what a release build would show. Against
+  spec §11's gate — p95 under 10ms at 5000 documents — **8.0ms meets it**, on
+  the slow backend, in a debug build. Full methodology and raw output in the
+  Task 6 report.
 - Safari's OPFS is worker-only. Confirm against the browser matrix the web E2E
   suite already covers.
 - This is a *second* storage engine on web alongside the SDK's IndexedDB.
@@ -508,7 +520,7 @@ not in a developer's local setup.
 | `sqlite3_flutter_libs` stays on an EOL package indefinitely | Medium | Blocked on bumping `riverpod_generator` to 4.x (§9.1); not schedulable within this plan. Behaviour pinned by `test/utils/sqflite_ffi_smoke_test.dart` so a future bump can't regress it silently |
 | Backfill jank on large accounts | Medium | Chunked + resumable (§5.4) |
 | Plaintext at rest on web widens XSS blast radius | Medium | Accepted, decision 2 |
-| OPFS fallback to IndexedDB is too slow | Medium | Measure in phase 0 |
+| `sharedIndexedDb` (the only web backend reachable here — see §9.2) is too slow | Medium | **Measured in phase 0 (Task 6):** p95 8.0ms / mean 7.23ms at 5000 rows, **meets** spec §11's <10ms p95 gate — but measured in a debug-mode `flutter drive` build, so pessimistic; not re-measured in release mode. Re-check if release-mode numbers or a larger corpus (50k) change this. |
 | Index size growth unbounded | Low | External-content FTS5 avoids duplicate body storage; measure at 50k messages |
 
 ---
