@@ -23,6 +23,17 @@ void main() {
     await db.insert('f', {'body': 'Équipe'});
     final rows = await db.rawQuery("SELECT * FROM f WHERE f MATCH 'equipe'");
     expect(rows, hasLength(1));
+
+    // "Équipe"/"equipe" folds identically under remove_diacritics 1 and 2 (a
+    // single combining acute), so it does not actually pin mode 2. "Việt"/
+    // "viet" does: 'ệ' (U+1EC7) stacks two diacritics (circumflex + dot
+    // below); mode 1's fixed accent table leaves it unmatched, mode 2 strips
+    // both and matches. Confirmed empirically against this project's bundled
+    // SQLite (3.46.1) with a scratch probe before writing this assertion.
+    // Vietnamese is squarely this product's user base (docs/pres.pdf).
+    await db.insert('f', {'body': 'Việt Nam'});
+    final vietRows = await db.rawQuery("SELECT * FROM f WHERE f MATCH 'viet'");
+    expect(vietRows, hasLength(1));
     await db.close();
   });
 }

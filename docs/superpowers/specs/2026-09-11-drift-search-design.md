@@ -468,7 +468,7 @@ not in a developer's local setup.
 | Mirror staleness in pickers (§1.2) | High | Snapshot reconcile is self-healing (§5.2); pickers can retreat to `SearchEngine` independently |
 | FTS5 missing from the WASM build | High | Verify in phase 0 — it gates the entire web story |
 | `clearCache()` not wired → index outlives events | High | §6; explicit test |
-| `sqlite3_flutter_libs` EOL migration destabilises the SDK's sqflite path | Medium | Phase 0, isolated, before any search work |
+| `sqlite3_flutter_libs` stays on an EOL package indefinitely | Medium | Blocked on bumping `riverpod_generator` to 4.x (§9.1); not schedulable within this plan. Behaviour pinned by `test/utils/sqflite_ffi_smoke_test.dart` so a future bump can't regress it silently |
 | Backfill jank on large accounts | Medium | Chunked + resumable (§5.4) |
 | Plaintext at rest on web widens XSS blast radius | Medium | Accepted, decision 2 |
 | OPFS fallback to IndexedDB is too slow | Medium | Measure in phase 0 |
@@ -504,7 +504,7 @@ not in a developer's local setup.
 
 | Phase | Content | Gate |
 |-------|---------|------|
-| 0 | `sqlite3_flutter_libs` → `sqlite3 3.x`; add drift; web WASM assets; **verify FTS5 in WASM**; measure OPFS vs IndexedDB | App builds and runs unchanged on all three platforms |
+| 0 | Add drift; web WASM assets; **verify FTS5 in WASM**; measure OPFS vs IndexedDB. (`sqlite3_flutter_libs` → `sqlite3 3.x` is **not** in this phase — §9.1 — it's blocked on a `riverpod_generator` 4.x bump, outside this plan's scope) | App builds and runs unchanged on all three platforms |
 | 1 | `SearchDatabase` schema, codegen, open/close per account, §6 lifecycle | Lifecycle tests green |
 | 2 | `entities` mirror, snapshot reconciler, `SearchRepository` entity queries | Reconciler repairs corrupted rows in test |
 | 3 | Rewire the ~25 picker call sites (§7.1, §7.2), behind characterization tests | Per-call-site diff reviewed against captured behaviour |

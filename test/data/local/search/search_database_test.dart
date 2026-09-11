@@ -49,6 +49,19 @@ void main() {
     await insertMessage(r'$a', 'Bonjour Équipe');
     expect(await search('equipe'), [r'$a']);
     expect(await search('Équipe'), [r'$a']);
+
+    // "Équipe"/"equipe" alone does not discriminate remove_diacritics 2 from
+    // mode 1 (or even a bare `fts5(body)` with no tokenize option at all,
+    // since SQLite >=3.27 already defaults to mode 1): a single combining
+    // acute folds identically under 1 and 2. "Việt"/"viet" does discriminate:
+    // 'ệ' (U+1EC7) decomposes into *two* stacked diacritics (circumflex +
+    // dot below), which mode 1's fixed accent table does not strip but mode
+    // 2 does. Confirmed empirically against this project's bundled SQLite
+    // (3.46.1) with a scratch probe before writing this assertion. A
+    // regression from `remove_diacritics 2` to `1`, or to no diacritics
+    // option, fails this line while leaving the "Équipe" lines above green.
+    await insertMessage(r'$b', 'Việt Nam');
+    expect(await search('viet'), [r'$b']);
   });
 
   test('folds case', () async {
