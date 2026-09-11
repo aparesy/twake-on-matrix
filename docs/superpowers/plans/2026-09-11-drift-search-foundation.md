@@ -709,27 +709,34 @@ Create `scripts/fetch_drift_web_assets.sh`:
 
 ```bash
 #!/usr/bin/env bash
-# Fetches the WASM SQLite build and drift web worker into web/.
-# The versions here MUST match the drift version pinned in pubspec.yaml.
+# Fetches the drift web worker and its matching WASM SQLite build into web/.
+#
+# Both assets come from the SAME drift release, so they cannot drift out of
+# step with each other or with the pubspec pin. DRIFT_VERSION must equal the
+# drift version in pubspec.yaml.
 set -euo pipefail
 
 DRIFT_VERSION="2.35.0"
-DEST="$(dirname "$0")/../web"
+BASE="https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}"
+DEST="$(cd "$(dirname "$0")/.." && pwd)/web"
 
-curl -fsSL -o "$DEST/sqlite3.wasm" \
-  "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-2.9.0/sqlite3.wasm"
-curl -fsSL -o "$DEST/drift_worker.js" \
-  "https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}/drift_worker.js"
+for asset in drift_worker.js sqlite3.wasm; do
+  curl -fsSL -o "$DEST/$asset" "$BASE/$asset"
+  echo "  fetched $asset"
+done
 
 echo "✅ drift web assets fetched into $DEST"
 ```
 
 Run: `chmod +x scripts/fetch_drift_web_assets.sh && ./scripts/fetch_drift_web_assets.sh`
+Expected: both files land in `web/`, non-empty.
 
-**Verify the release URLs before running** — tag naming on both repos changes
-between releases. If a URL 404s, find the current asset on the
-`simolus3/drift` and `simolus3/sqlite3.dart` releases pages and correct the
-script. Do not silently substitute an unpinned "latest" URL.
+Both URLs were verified to return HTTP 200 while this plan was written. Note
+the release ships `sqlite3mc.wasm` (multiple-ciphers) alongside `sqlite3.wasm` —
+we want the **plain** `sqlite3.wasm`; encryption at rest is explicitly out of
+scope (spec §2). If a URL 404s on a later drift version, find the asset on the
+`simolus3/drift` releases page and correct `DRIFT_VERSION`. Never substitute an
+unpinned "latest" URL.
 
 - [ ] **Step 2: Confirm the assets are committed, not gitignored**
 
