@@ -586,7 +586,7 @@ nothing about what ships in the APK or IPA, which is a different build. This
 task closes that gap.
 
 **Files:**
-- Create: `integration_test/search_fts5_capability_test.dart`
+- Create: `integration_test_capability/search_fts5_capability_test.dart`
 
 **Interfaces:**
 - Consumes: `SearchDatabase` from Task 1, `ftsMatchQuery` from Task 3
@@ -594,7 +594,7 @@ task closes that gap.
 
 - [ ] **Step 1: Write the on-device capability test**
 
-Create `integration_test/search_fts5_capability_test.dart`:
+Create `integration_test_capability/search_fts5_capability_test.dart`:
 
 ```dart
 import 'package:drift/drift.dart';
@@ -644,12 +644,12 @@ design (spec §7.3) depends on them.
 
 - [ ] **Step 2: Run on Android**
 
-Run: `flutter test integration_test/search_fts5_capability_test.dart -d <android-device-id>`
+Run: `flutter test integration_test_capability/search_fts5_capability_test.dart -d <android-device-id>`
 Expected: PASS.
 
 - [ ] **Step 3: Run on iOS**
 
-Run: `flutter test integration_test/search_fts5_capability_test.dart -d <ios-device-id>`
+Run: `flutter test integration_test_capability/search_fts5_capability_test.dart -d <ios-device-id>`
 Expected: PASS.
 
 **If either fails:** record which platform and the exact error in the design doc
@@ -662,7 +662,7 @@ proceed to later plans until this is green on both.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add integration_test/search_fts5_capability_test.dart
+git add integration_test_capability/search_fts5_capability_test.dart
 git commit -m "test(search): assert FTS5, highlight and bm25 on device"
 ```
 
@@ -760,7 +760,7 @@ the `Get Flutter dependencies` step:
 
 - [ ] **Step 4: Write the web capability test**
 
-Create `integration_test/search_fts5_web_test.dart`:
+Create `integration_test_capability/search_fts5_web_test.dart`:
 
 ```dart
 import 'package:drift/drift.dart';
@@ -813,10 +813,72 @@ void main() {
 }
 ```
 
+- [ ] **Step 4b: Get a chromedriver (required before any `-d chrome` run)**
+
+`flutter test -d chrome` drives Chrome through `chromedriver`, which is **not
+installed on this machine and not on PATH**. Do not `sudo apt install
+chromium-driver` — mutating the system is out of bounds for this work. Fetch a
+version-matched binary into a git-ignored directory instead.
+
+Create `scripts/fetch_chromedriver.sh`:
+
+```bash
+#!/usr/bin/env bash
+# Fetches a chromedriver matching the locally installed Chrome into .tools/.
+# Not committed, not installed system-wide: .tools/ is git-ignored.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEST="$ROOT/.tools"
+mkdir -p "$DEST"
+
+CHROME_FULL="$(google-chrome --version | grep -oE '[0-9]+(\.[0-9]+){3}')"
+CHROME_BUILD="${CHROME_FULL%.*}"   # e.g. 152.0.7977
+echo "local Chrome: $CHROME_FULL (build $CHROME_BUILD)"
+
+URL="$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json \
+  | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+c=[v for v in d['versions'] if v['version'].startswith('$CHROME_BUILD.')]
+if not c: sys.exit('no chromedriver published for build $CHROME_BUILD')
+u=[x['url'] for x in c[-1]['downloads'].get('chromedriver',[]) if x['platform']=='linux64']
+if not u: sys.exit('no linux64 chromedriver asset')
+print(u[0])
+")"
+
+curl -fsSL -o "$DEST/chromedriver.zip" "$URL"
+unzip -o -j "$DEST/chromedriver.zip" '*/chromedriver' -d "$DEST"
+rm "$DEST/chromedriver.zip"
+chmod +x "$DEST/chromedriver"
+"$DEST/chromedriver" --version
+```
+
+Add `.tools/` to `.gitignore` (it is not currently listed).
+
+Run:
+```bash
+chmod +x scripts/fetch_chromedriver.sh && ./scripts/fetch_chromedriver.sh
+```
+Expected: prints the local Chrome version, then a `ChromeDriver 152.x` line.
+
+Chromedriver must match Chrome's **build** (first three version components);
+the fourth differs harmlessly. If the script reports no published build, stop
+and report it rather than reaching for a different major version.
+
 - [ ] **Step 5: Run it on web — this is the gate**
 
-Run: `flutter test integration_test/search_fts5_web_test.dart -d chrome`
+Run:
+```bash
+PATH="$PWD/.tools:$PATH" flutter test integration_test_capability/search_fts5_web_test.dart -d chrome
+```
 Expected: PASS.
+
+Note the probe lives in `integration_test_capability/`, **not**
+`integration_test/`. The latter is patrol's `test_directory`
+(`pubspec.yaml:355-357`) and holds a harness that requires a live Synapse
+homeserver and a logged-in app. This probe needs none of that, and must never be
+run through `patrol_cli`.
 
 **If it fails with `no such module: fts5`:** the shipped WASM build lacks FTS5.
 This blocks the web half of spec decision 1. Options, in order of preference —
@@ -832,7 +894,7 @@ determine whether OPFS or the slow fallback is what web users actually get.
 
 ```bash
 git add scripts/fetch_drift_web_assets.sh web/sqlite3.wasm web/drift_worker.js \
-        integration_test/search_fts5_web_test.dart .github/workflows/tests.yaml
+        integration_test_capability/search_fts5_web_test.dart .github/workflows/tests.yaml
 git commit -m "feat(search): ship drift web assets and assert FTS5 in WASM"
 ```
 
@@ -845,7 +907,7 @@ Spec §10 lists "OPFS fallback to IndexedDB is too slow" as a medium risk with
 number for the design doc, not a shipped component.
 
 **Files:**
-- Create: `integration_test/search_web_benchmark_test.dart`
+- Create: `integration_test_capability/search_web_benchmark_test.dart`
 - Modify: `docs/superpowers/specs/2026-09-11-drift-search-design.md` (§9.2)
 
 **Interfaces:**
@@ -854,7 +916,7 @@ number for the design doc, not a shipped component.
 
 - [ ] **Step 1: Write the benchmark**
 
-Create `integration_test/search_web_benchmark_test.dart`:
+Create `integration_test_capability/search_web_benchmark_test.dart`:
 
 ```dart
 import 'package:drift/drift.dart';
@@ -913,7 +975,7 @@ void main() {
 
 - [ ] **Step 2: Run against the negotiated backend**
 
-Run: `flutter test integration_test/search_web_benchmark_test.dart -d chrome`
+Run: `flutter test integration_test_capability/search_web_benchmark_test.dart -d chrome`
 Expected: PASS, with three `debugPrint` lines captured.
 
 - [ ] **Step 3: Run against the forced IndexedDB fallback**
@@ -922,7 +984,7 @@ Re-run in a browser context without OPFS (a private window, or Firefox, whose
 OPFS support differs). The aim is a number for the fallback path specifically,
 since that is the risk being measured.
 
-Run: `flutter test integration_test/search_web_benchmark_test.dart -d chrome --web-browser-flag="--incognito"`
+Run: `flutter test integration_test_capability/search_web_benchmark_test.dart -d chrome --web-browser-flag="--incognito"`
 Expected: PASS, with a different `BACKEND:` line.
 
 - [ ] **Step 4: Record the numbers**
@@ -938,7 +1000,7 @@ it; do not quietly accept a number that fails a stated gate.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add integration_test/search_web_benchmark_test.dart \
+git add integration_test_capability/search_web_benchmark_test.dart \
         docs/superpowers/specs/2026-09-11-drift-search-design.md
 git commit -m "test(search): measure web storage backends against the 10ms gate"
 ```
