@@ -225,6 +225,7 @@ dependencies:
   # https://github.com/tekartik/sqflite/blob/master/sqflite_common_ffi/doc/using_ffi_instead_of_sqflite.md#setup
   sqlite3_flutter_libs: ^0.5.40
   drift: ^2.31.0
+  drift_flutter: ^0.2.8
   visibility_detector: ^0.4.0+2
   path: ^1.8.0
   web: ^1.1.1
