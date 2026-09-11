@@ -485,18 +485,36 @@ Drift on web runs sqlite3 compiled to WASM. Required:
   this deployment does not set them. Whether the production web deployment
   sets those headers — and therefore whether real users get OPFS or the slow
   fallback — is unconfirmed and carries into a later phase.
-  **Throughput measured in phase 0 (Task 6),** against the only backend
-  reachable here (`sharedIndexedDb` — there is no OPFS to contrast against in
-  this deployment; see §10). 5000-row insert (single `db.batch`): **538ms**.
-  50-query FTS5 MATCH + `bm25()` ORDER BY + LIMIT 20 loop against those 5000
-  rows: **mean 7.23ms, p95 8.0ms** (computed by nearest-rank over the 50
-  per-query timings; the slowest single query was an outlier at 36.1ms, the
-  rest clustered 6.1–8.5ms). Measured via `flutter drive -d chrome --headless`
-  in **debug mode** (release-mode `flutter drive` was not attempted), so this
-  figure is pessimistic relative to what a release build would show. Against
-  spec §11's gate — p95 under 10ms at 5000 documents — **8.0ms meets it**, on
-  the slow backend, in a debug build. Full methodology and raw output in the
-  Task 6 report.
+  **Throughput measured in phase 0 (Task 6), on desktop headless Chrome
+  only** (this development machine; see below for what that does and does
+  not tell us), against the only backend reachable here (`sharedIndexedDb` —
+  there is no OPFS to contrast against in this deployment; see §10).
+  5000-row insert (single `db.batch`): **538ms**. 50-query FTS5 MATCH +
+  `bm25()` ORDER BY + LIMIT 20 loop against those 5000 rows: **mean 7.23ms,
+  p95 8.0ms** (computed by nearest-rank over the 50 per-query timings; the
+  slowest single query was an outlier at 36.1ms, the rest clustered
+  6.1–8.5ms). Measured via `flutter drive -d chrome --headless` in **debug
+  mode** (release-mode `flutter drive` was not attempted), so this figure is
+  pessimistic relative to what a release build would show. The query corpus
+  is **100%-selectivity by construction**: every one of the 5000 rows
+  contains the search term ("Équipe"), so `MATCH` hits and `bm25()` scores
+  the entire corpus before `LIMIT 20` trims it — a worst case for matching
+  cost, not a typical-traffic number, and therefore pessimistic in this
+  respect too. Against spec §11's gate — p95 under 10ms at 5000 documents —
+  **8.0ms meets it on this desktop measurement**, on the slow backend, in a
+  debug build, against a worst-case-selectivity corpus.
+  **What this does not establish: mobile web.** The backend classification
+  (`sharedIndexedDb`, no OPFS) holds for every web client here, since it
+  follows from missing COOP/COEP headers rather than from any per-device
+  capability — no client gets those headers, so no client gets OPFS. But the
+  *performance* number is desktop-Chrome-on-this-machine only. Mobile Chrome
+  runs different hardware and a different V8/IndexedDB implementation; iOS
+  Safari's IndexedDB implementation diverges materially from Chromium's.
+  With only 20% headroom against the gate (8.0ms vs. the 10ms limit) and an
+  observed single-query outlier at 36.1ms — 3.6× the gate — there is no basis
+  in this measurement to conclude the gate holds on mobile web. That remains
+  unmeasured; see §10 and §11. Full methodology and raw output in the Task 6
+  report.
 - Safari's OPFS is worker-only. Confirm against the browser matrix the web E2E
   suite already covers.
 - This is a *second* storage engine on web alongside the SDK's IndexedDB.
@@ -520,7 +538,7 @@ not in a developer's local setup.
 | `sqlite3_flutter_libs` stays on an EOL package indefinitely | Medium | Blocked on bumping `riverpod_generator` to 4.x (§9.1); not schedulable within this plan. Behaviour pinned by `test/utils/sqflite_ffi_smoke_test.dart` so a future bump can't regress it silently |
 | Backfill jank on large accounts | Medium | Chunked + resumable (§5.4) |
 | Plaintext at rest on web widens XSS blast radius | Medium | Accepted, decision 2 |
-| `sharedIndexedDb` (the only web backend reachable here — see §9.2) is too slow | Medium | **Measured in phase 0 (Task 6):** p95 8.0ms / mean 7.23ms at 5000 rows, **meets** spec §11's <10ms p95 gate — but measured in a debug-mode `flutter drive` build, so pessimistic; not re-measured in release mode. Re-check if release-mode numbers or a larger corpus (50k) change this. |
+| `sharedIndexedDb` (the only web backend reachable here — see §9.2) is too slow | Medium | **OPEN.** Measured in phase 0 (Task 6) on **desktop headless Chrome only**: p95 8.0ms / mean 7.23ms at 5000 rows (debug-mode `flutter drive`, 100%-selectivity corpus — both pessimistic), meeting spec §11's <10ms p95 gate on that one configuration with only 20% headroom and a 36.1ms single-query outlier observed. This does **not** establish the gate holds on mobile web: Android Chrome (different hardware/V8) and iOS Safari (materially different IndexedDB implementation) are unmeasured, even though they share the same backend classification (no COOP/COEP anywhere ⇒ no OPFS for anyone). **Closes when:** the same benchmark is run on at least one real Android Chrome and one real iOS Safari target (device or equivalent emulator/simulator) and both meet the p95 gate; until then this risk stays open. |
 | Index size growth unbounded | Low | External-content FTS5 avoids duplicate body storage; measure at 50k messages |
 
 ---
@@ -542,8 +560,13 @@ not in a developer's local setup.
   regression tests.
 - **Performance gates**, on the same 100/1000/5000-document fixtures the lunr
   experiment measured, so the two are comparable: query p95 under 10ms at 5000,
-  backfill throughput recorded per platform, and web measured separately under
-  both OPFS and the IndexedDB fallback.
+  backfill throughput recorded per platform. Web: OPFS is not reachable in
+  this deployment (no COOP/COEP headers; §9.2/§10), so there is no
+  OPFS-vs-IndexedDB contrast to run — `sharedIndexedDb` is the only backend
+  for every web client. What *is* still outstanding is a **mobile-browser**
+  measurement: Task 6 (phase 0) measured only desktop headless Chrome; the
+  gate must still be checked on Android Chrome and iOS Safari before this
+  gate is considered closed for web (§10).
 - **Lifecycle tests**: logout deletes the file; `clearCache()` empties and
   rebuilds; account switch opens the right file.
 

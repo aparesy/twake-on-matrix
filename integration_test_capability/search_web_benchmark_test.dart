@@ -11,6 +11,19 @@
 // comparison to run here -- sharedIndexedDb is not a degraded contingency,
 // it is the only path web users get. See the design doc §9.2/§10 and the
 // Task 6 report for the recorded numbers and the gate verdict.
+//
+// Corpus note: every one of the 5000 inserted rows contains the query term
+// ("Équipe"), so the MATCH below hits and bm25() scores the entire corpus
+// before LIMIT 20 trims it. That is 100%-selectivity by construction -- a
+// worst case for matching cost, not a typical-traffic number -- so the
+// measured query time is pessimistic in this respect too, on top of the
+// debug-mode build it runs under.
+//
+// This benchmark has only been run on desktop headless Chrome on a
+// development machine (see the Task 6 report). It does not establish
+// whether the measured p95 holds on mobile web (Android Chrome, iOS
+// Safari); those share the sharedIndexedDb backend classification but not
+// the hardware or the browser engine, and remain unmeasured.
 import 'package:drift/drift.dart';
 import 'package:drift/wasm.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
