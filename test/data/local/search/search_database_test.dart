@@ -105,6 +105,74 @@ void main() {
     expect(rows.single.read<String>('marked'), 'hello world');
   });
 
+  Future<List<String>> ftsShadowTableNames(String prefix) async {
+    final rows = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND "
+          '(name = ? OR name LIKE ?) ORDER BY name',
+          variables: [
+            Variable<String>(prefix),
+            Variable<String>('${prefix}_%'),
+          ],
+        )
+        .get();
+    return rows.map((r) => r.read<String>('name')).toList();
+  }
+
+  test(
+    'onUpgrade drops and rebuilds both FTS5 tables with no orphaned shadow tables',
+    () async {
+      // Seed data that must NOT survive the upgrade: this index is derived,
+      // drop-and-rebuild, never migrated (see SearchDatabase's class doc).
+      // (Avoid a hyphen in the needle: FTS5's query grammar treats "-" as a
+      // NOT-prefix operator, not indexable word content.)
+      await insertMessage(r'$old', 'legacycontent');
+      await db
+          .into(db.entities)
+          .insert(
+            EntitiesCompanion.insert(
+              id: '@old:example.org',
+              kind: 'contact',
+              primaryText: 'Old Contact',
+            ),
+          );
+      expect(await search('legacycontent'), [r'$old']);
+
+      // messages_fts and entities_fts each bring 4 implicit shadow tables
+      // (_data, _idx, _docsize, _config) alongside the virtual table itself.
+      final messagesShadowBefore = await ftsShadowTableNames('messages_fts');
+      final entitiesShadowBefore = await ftsShadowTableNames('entities_fts');
+      expect(messagesShadowBefore, hasLength(5));
+      expect(entitiesShadowBefore, hasLength(5));
+
+      // Drive the upgrade path directly, the way opening the database with
+      // a bumped schemaVersion would.
+      await db.migration.onUpgrade(db.createMigrator(), 1, 2);
+
+      // No orphans and no duplicates: the exact same shadow-table set as
+      // before, not a leftover set plus a freshly created one.
+      expect(await ftsShadowTableNames('messages_fts'), messagesShadowBefore);
+      expect(await ftsShadowTableNames('entities_fts'), entitiesShadowBefore);
+
+      // Pre-upgrade rows are gone from both the content tables and the FTS
+      // index.
+      expect(await db.select(db.messages).get(), isEmpty);
+      expect(await db.select(db.entities).get(), isEmpty);
+      expect(await search('legacycontent'), isEmpty);
+
+      // Triggers rewire correctly: a *post*-upgrade insert is searchable.
+      await insertMessage(r'$new', 'freshcontent');
+      expect(await search('freshcontent'), [r'$new']);
+
+      // The stale entry must be gone from the index itself, not just masked
+      // by an empty content table: if the FTS5 tables were never actually
+      // dropped and recreated, the pre-upgrade posting for "legacycontent"
+      // silently survives at the same rowid the fresh insert above reused,
+      // and a search for the old term would incorrectly match the new row.
+      expect(await search('legacycontent'), isEmpty);
+    },
+  );
+
   test('entities index all three text columns', () async {
     await db
         .into(db.entities)

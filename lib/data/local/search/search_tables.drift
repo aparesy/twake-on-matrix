@@ -6,6 +6,9 @@ CREATE TABLE messages (
   body             TEXT    NOT NULL,
   is_redacted      INTEGER NOT NULL DEFAULT 0
 );
+-- `PRIMARY KEY` on event_id (a TEXT column) does not remove the implicit
+-- rowid; only `WITHOUT ROWID` would, and that would break messages_fts's
+-- `content_rowid = rowid` linkage below. Never add `WITHOUT ROWID` here.
 
 CREATE INDEX messages_room_ts ON messages (room_id, origin_server_ts DESC);
 
@@ -40,6 +43,10 @@ CREATE TABLE entities (
   sort_key       INTEGER,
   PRIMARY KEY (kind, id, scope_id)
 );
+-- The composite `PRIMARY KEY` above (on TEXT/TEXT/TEXT columns) does not
+-- remove the implicit rowid either; only `WITHOUT ROWID` would, and that
+-- would break entities_fts's `content_rowid = rowid` linkage below. Never
+-- add `WITHOUT ROWID` here.
 
 -- entities_fts (a virtual FTS5 table) is created via raw SQL in
 -- SearchDatabase's migration; see the note above messages_fts.
