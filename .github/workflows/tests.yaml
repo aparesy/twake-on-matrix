@@ -60,6 +60,9 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
+      - name: Fetch drift web assets
+        run: ./scripts/fetch_drift_web_assets.sh
+
       - name: Set PUB_CACHE path manually
         run: |
           echo "PUB_CACHE=/home/runner/.pub-cache" >> $GITHUB_ENV
