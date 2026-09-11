@@ -409,12 +409,28 @@ requiring a re-scoring pass over server results against local corpus statistics.
 
 ### 9.1 Dependencies
 
-- **`sqlite3_flutter_libs` is EOL.** Published `0.6.0+eol`, description: *"Not
-  used anymore, update to version 3.x of package:sqlite3 instead."* The repo
-  pins `^0.5.40` (`pubspec.yaml:235`). Migrating to `sqlite3: ^3.x`, which
-  bundles the native libraries itself, is **phase 0** — it is a prerequisite,
-  not a nice-to-have, and it touches the existing Matrix SDK sqflite setup too.
-- Add `drift` (2.35.0), `drift_flutter` (0.3.1), `drift_dev` (dev).
+- **`sqlite3_flutter_libs` is EOL, but migrating off it is blocked, not
+  deferred.** Published `0.6.0+eol`, description: *"Not used anymore, update to
+  version 3.x of package:sqlite3 instead."* The repo pins `^0.5.40`
+  (`pubspec.yaml:226`). Adopting `sqlite3: ^3.x` was assumed to be phase 0 until
+  actually resolving `drift` against this repo's dependency graph showed it
+  cannot happen without touching unrelated code:
+  ```
+  riverpod_generator 3.0.0   requires analyzer >=7.0.0 <9.0.0
+  drift_dev 2.34.3+          requires analyzer ^13.0.0        → incompatible
+    ⇒ drift / drift_dev resolve to 2.31.0
+  drift 2.31.0               requires sqlite3 ^2.6.0          → resolved 2.9.3
+    ⇒ sqlite3 ^3.x would break drift itself
+  ```
+  `sqlite3: ^3.x` and `drift 2.31.0` cannot both be satisfied, so the migration
+  is **blocked on bumping `riverpod_generator` to 4.x** (which touches unrelated
+  generated code and is outside this plan's scope) — not a prerequisite this
+  plan can complete. `sqlite3_flutter_libs: ^0.5.40` stays until that bump
+  happens. What survives is a smoke test
+  (`test/utils/sqflite_ffi_smoke_test.dart`) that pins the sqflite/FFI
+  behaviour the Matrix SDK depends on, so a future dependency bump cannot break
+  it silently.
+- Add `drift` (2.31.0), `drift_flutter` (0.2.8), `drift_dev` (dev).
 - `matrix 7.2.2` is already present and supplies `HtmlToText` should §7.3's
   HTML-offset mapping ever be needed.
 - `build_runner 2.10.5` is already pinned (`pubspec.yaml:247`), so codegen costs

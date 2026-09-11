@@ -1,0 +1,28 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  setUpAll(sqfliteFfiInit);
+
+  test('databaseFactoryFfi opens an in-memory database and round-trips', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    await db.execute('CREATE TABLE t (k TEXT PRIMARY KEY, v TEXT)');
+    await db.insert('t', {'k': 'a', 'v': 'b'});
+    final rows = await db.query('t');
+    expect(rows, [
+      {'k': 'a', 'v': 'b'},
+    ]);
+    await db.close();
+  });
+
+  test('the bundled sqlite has FTS5 compiled in', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    await db.execute(
+      'CREATE VIRTUAL TABLE f USING fts5(body, tokenize="unicode61 remove_diacritics 2")',
+    );
+    await db.insert('f', {'body': 'Équipe'});
+    final rows = await db.rawQuery("SELECT * FROM f WHERE f MATCH 'equipe'");
+    expect(rows, hasLength(1));
+    await db.close();
+  });
+}
