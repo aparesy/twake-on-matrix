@@ -38,6 +38,19 @@ Recorded so they are not later mistaken for bugs.
 - **Coverage is bounded by what has synced.** Decision 3 means history the
   device never pulled is not in the index; `/search` remains the only way to
   reach it, for unencrypted rooms only.
+- **`Đ` / `đ` never folds to `D` / `d`.** Verified empirically on SQLite 3.46.1
+  under `remove_diacritics` 0, 1 and 2 — all three leave it alone, because
+  U+0110/U+0111 is a distinct Vietnamese letter with a stroke, not a letter
+  carrying a diacritic. Consequence: **searching `dang` will never find
+  `Đặng`**, and `do` will never find `Đỗ`. Given this product's Vietnamese user
+  base this is the most likely of the accepted regressions to be reported as a
+  bug, and it is *not* fixable by tokenizer choice: closing it needs a custom
+  fold applied at both index and query time, which decision 5 rules out for now.
+  Everything else Vietnamese does fold, but only under mode 2 — `Nguyễn` →
+  `nguyen` and `Việt` → `viet` both fail under `remove_diacritics 1`, which is
+  why that exact value is a Global Constraint and is now pinned by a
+  discriminating test rather than by the old `Équipe`/`equipe` fixture, which
+  passed under every mode except 0 and therefore guarded nothing.
 
 ### 1.2 Concern on record
 
