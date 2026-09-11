@@ -294,6 +294,32 @@ these is a place where getting it wrong leaks plaintext or serves stale results.
 | SDK-initiated `clearCache()` | Wipe all tables and re-backfill. The SDK clears its events; an index that outlives them serves results the app can no longer open — slide 15's point |
 | App background | Flush the write queue |
 
+### 6.1 OPEN — web logout does not delete the index. Blocks plan 2.
+
+Established while implementing phase 0's `SearchDatabaseProvider`.
+
+**Deleting rows is not enough, on any platform.** SQLite's `DELETE` does not zero
+freed pages (that is what `PRAGMA secure_delete` does), so content stays
+forensically recoverable on the freelist until those pages are reused; WAL mode
+compounds it, because pre-delete pages remain in the `-wal` file until the next
+checkpoint. For a store of decrypted message bodies, an emptied-but-present file
+does not satisfy "nothing at rest after logout". Native `deleteFor` therefore
+removes the file **and its `-wal` / `-shm` / `-journal` sidecars** — deleting only
+the main `.sqlite` would leave plaintext in the WAL.
+
+**On web, none of that is possible and nothing equivalent is done yet.** There is
+no `dart:io` file; the browser backend lives in IndexedDB/OPFS, which the
+provider does not currently configure. So `deleteFor` on web performs a close and
+nothing else, and **a web logout would leave decrypted message bodies in origin
+storage**. Decision 2 puts the index on web and this section requires logout to
+remove it, so this is an unmet requirement, not a nicety.
+
+It is harmless *today* only because nothing writes message bodies yet — phase 0
+leaves the database empty. **It must be closed before plan 2's indexer starts
+writing real content.** Closing it means configuring the web backend explicitly
+and deleting the IndexedDB/OPFS database on logout, rather than relying on a
+`QueryExecutor` abstraction that exposes no storage handle.
+
 Two corrections to what an earlier revision of this section assumed, both
 verified against the code:
 
