@@ -4,9 +4,17 @@
 
 **Goal:** Get a Drift database with a proven-working FTS5 schema opening and closing per account on Android, iOS and web — with nothing indexing into it yet.
 
-**Architecture:** Replace the EOL `sqlite3_flutter_libs` with `sqlite3` 3.x, add Drift, define the two-domain FTS5 schema from the spec (`messages` and a polymorphic `entities`, both external-content), and wire per-account open/close plus teardown. Every capability the later plans assume — FTS5 compiled in, diacritic folding, `bm25()`, `highlight()` — is asserted by a test that runs **on the target platform**, not just on the CI host.
+**Architecture:** Add Drift, define the two-domain FTS5 schema from the spec (`messages` and a polymorphic `entities`, both external-content), and wire per-account open/close plus teardown. Every capability the later plans assume — FTS5 compiled in, diacritic folding, `bm25()`, `highlight()` — is asserted by a test that runs **on the target platform**, not just on the CI host.
 
-**Tech Stack:** Flutter 3.38.9 / Dart >=3.10.0, drift 2.35.0, drift_flutter 0.3.1, sqlite3 3.5.2, build_runner 2.10.5 (already pinned), integration_test + patrol (already present).
+**Tech Stack:** Flutter 3.38.9 / Dart >=3.10.0, drift 2.31.0, drift_flutter 0.2.8, sqlite3 2.9.3, sqlite3_flutter_libs 0.5.40 (retained — see Task 2), build_runner 2.10.5 (already pinned), integration_test + patrol (already present).
+
+> **Version note, established during Task 1 and binding on every later task.**
+> `riverpod_generator 3.0.0` requires `analyzer >=7.0.0 <9.0.0`, while
+> `drift_dev 2.34.3+` requires `analyzer ^13.0.0`. There is no overlap, so
+> drift is pinned at **2.31.0**, which in turn requires `sqlite3 ^2.6.0`
+> (resolved 2.9.3). Do not "upgrade" these: every one of them is load-bearing
+> on the others, and raising any of them requires bumping `riverpod_generator`
+> to 4.x first.
 
 **Spec:** `docs/superpowers/specs/2026-09-11-drift-search-design.md`
 
@@ -18,13 +26,15 @@ is deliberate rather than a shortfall.
 Phase 0 contains two unanswered go/no-go questions whose answers change what the
 later plans must say:
 
-1. **Does `sqlite3` 3.x build on this Flutter version?** It ships no Flutter
-   plugin section; it uses Dart's native-assets build hooks (`hooks`,
-   `code_assets`, `native_toolchain_c`). If that mechanism is not stable on
-   Flutter 3.38.9, the EOL migration may have to be deferred and we stay on
-   `sqlite3_flutter_libs 0.5.40`.
+1. ~~**Does `sqlite3` 3.x build on this Flutter version?**~~ **ANSWERED during
+   Task 1 — moot.** We cannot reach `sqlite3` 3.x at all: the
+   `riverpod_generator → analyzer → drift_dev → drift → sqlite3` chain pins us
+   to sqlite3 2.9.3. The question was never about build hooks; it was about a
+   version constraint three packages upstream. `sqlite3_flutter_libs 0.5.40`
+   stays, and Task 2 is rewritten to record why.
 2. **Is FTS5 in the shipped web WASM build, and how slow is the IndexedDB
-   fallback?** The entire web half of decision 1 rests on this.
+   fallback?** The entire web half of decision 1 rests on this. Still open —
+   Tasks 5 and 6.
 
 Writing detailed tasks for phases 2–6 before those answers exist would mean
 writing steps that get rewritten. Plans 2+ get written once this one reports
@@ -346,30 +356,39 @@ git commit -m "feat(search): add drift and the FTS5 search schema"
 
 ---
 
-### Task 2: Migrate off the EOL sqlite3_flutter_libs
+### Task 2: Pin sqflite/FTS5 behaviour and record the blocked EOL migration
 
-`sqlite3_flutter_libs` is published as `0.6.0+eol` — *"Not used anymore, update
-to version 3.x of package:sqlite3 instead"*. The repo pins `^0.5.40`. It has
-**no Dart imports anywhere in `lib/`**; it exists solely to bundle native
-binaries that `sqflite_common_ffi`'s `databaseFactoryFfi` loads
-(`lib/main.dart:49`, `lib/utils/open_sqflite_db.dart:11,23`).
+**This task was rewritten after Task 1.** Its original goal — migrating
+`sqlite3_flutter_libs` to `sqlite3` 3.x — is **impossible in this plan**, and
+the reason is a hard dependency chain discovered by actually resolving drift:
 
-This is a **gate**. `sqlite3` 3.5.2 declares no Flutter plugin section and
-instead uses Dart native-assets build hooks (`hooks`, `code_assets`,
-`native_toolchain_c`). Whether that is stable on Flutter 3.38.9 is unverified.
+```
+riverpod_generator 3.0.0   requires analyzer >=7.0.0 <9.0.0
+drift_dev 2.34.3+          requires analyzer ^13.0.0        → incompatible
+  ⇒ drift / drift_dev resolve to 2.31.0
+drift 2.31.0               requires sqlite3 ^2.6.0          → resolved 2.9.3
+  ⇒ sqlite3 ^3.x would break drift itself
+```
+
+Adopting `sqlite3` 3.x therefore requires bumping `riverpod_generator` to 4.x,
+which touches unrelated generated code and is outside this plan's scope.
+
+`sqlite3_flutter_libs: ^0.5.40` **stays**. What survives from the original task
+is its smoke test, which has independent value: it pins the behaviour the Matrix
+SDK's database path depends on, so a future dependency bump cannot break it
+silently.
 
 **Files:**
-- Modify: `pubspec.yaml:234-235`
-- Test: `test/utils/sqflite_ffi_smoke_test.dart` (create)
+- Create: `test/utils/sqflite_ffi_smoke_test.dart`
+- Modify: `docs/superpowers/specs/2026-09-11-drift-search-design.md` (§9.1)
 
 **Interfaces:**
-- Consumes: nothing from Task 1
-- Produces: nothing consumed by later tasks. Pure dependency change.
+- Consumes: nothing
+- Produces: nothing consumed by later tasks.
 
-- [ ] **Step 1: Write the smoke test that pins current behaviour**
+- [ ] **Step 1: Write the smoke test**
 
-Create `test/utils/sqflite_ffi_smoke_test.dart`. This asserts the SDK's database
-path still works, which is what the migration must not break:
+Create `test/utils/sqflite_ffi_smoke_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
@@ -391,7 +410,9 @@ void main() {
 
   test('the bundled sqlite has FTS5 compiled in', () async {
     final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
-    await db.execute("CREATE VIRTUAL TABLE f USING fts5(body, tokenize=\"unicode61 remove_diacritics 2\")");
+    await db.execute(
+      'CREATE VIRTUAL TABLE f USING fts5(body, tokenize="unicode61 remove_diacritics 2")',
+    );
     await db.insert('f', {'body': 'Équipe'});
     final rows = await db.rawQuery("SELECT * FROM f WHERE f MATCH 'equipe'");
     expect(rows, hasLength(1));
@@ -400,66 +421,28 @@ void main() {
 }
 ```
 
-- [ ] **Step 2: Run it against the current dependency set**
+- [ ] **Step 2: Run it**
 
 Run: `flutter test test/utils/sqflite_ffi_smoke_test.dart`
-Expected: PASS, on `sqlite3_flutter_libs ^0.5.40`. This is the baseline the
-migration must preserve.
+Expected: both PASS.
 
-- [ ] **Step 3: Swap the dependency**
+This is the sqflite/FFI path the Matrix SDK uses, which is a *different* SQLite
+binding from drift's — hence a separate test from Task 1's.
 
-In `pubspec.yaml`, replace lines 234-235:
+- [ ] **Step 3: Record the blocked migration in the spec**
 
-```yaml
-  # https://github.com/tekartik/sqflite/blob/master/sqflite_common_ffi/doc/using_ffi_instead_of_sqflite.md#setup
-  sqlite3_flutter_libs: ^0.5.40
-```
+In `docs/superpowers/specs/2026-09-11-drift-search-design.md` §9.1, replace the
+bullet claiming the `sqlite3_flutter_libs` migration is phase 0 with the
+dependency chain above, stating plainly that it is **blocked on bumping
+`riverpod_generator` to 4.x** and that `^0.5.40` stays until then. Also correct
+the drift version: this plan uses **drift 2.31.0**, not 2.35.0.
 
-with:
-
-```yaml
-  # sqlite3_flutter_libs is EOL (0.6.0+eol, "update to version 3.x of
-  # package:sqlite3 instead"). sqlite3 3.x builds the native library through
-  # Dart's native-assets build hooks rather than a Flutter plugin.
-  sqlite3: ^3.5.2
-```
-
-Run: `flutter pub get`
-
-- [ ] **Step 4: Re-run the smoke test**
-
-Run: `flutter test test/utils/sqflite_ffi_smoke_test.dart`
-Expected: PASS, unchanged.
-
-- [ ] **Step 5: Verify a real device build — this is the gate**
+- [ ] **Step 4: Commit**
 
 ```bash
-flutter build apk --debug
-flutter build web --debug
-```
-
-Expected: both succeed.
-
-**If either fails with a native-assets or build-hook error** (for example
-`native assets feature is not enabled`, or a `hook/build.dart` failure): STOP.
-Do not work around it by enabling experimental flags on a shipping app. Revert
-this task's pubspec change, record the exact error in the design doc under
-§9.1, and continue with the remaining tasks on `sqlite3_flutter_libs ^0.5.40` —
-it is EOL but functional. The migration is then a separate piece of work gated
-on Flutter's native-assets support, not a blocker for search.
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add pubspec.yaml pubspec.lock test/utils/sqflite_ffi_smoke_test.dart
-git commit -m "build: migrate off EOL sqlite3_flutter_libs to sqlite3 3.x"
-```
-
-If Step 5 forced a revert, commit only the smoke test and the design-doc note:
-
-```bash
-git add test/utils/sqflite_ffi_smoke_test.dart docs/superpowers/specs/2026-09-11-drift-search-design.md
-git commit -m "test: pin sqflite ffi behaviour; record native-assets blocker"
+git add test/utils/sqflite_ffi_smoke_test.dart \
+        docs/superpowers/specs/2026-09-11-drift-search-design.md
+git commit -m "test: pin sqflite ffi + FTS5 behaviour; record blocked EOL migration"
 ```
 
 ---
@@ -709,34 +692,55 @@ Create `scripts/fetch_drift_web_assets.sh`:
 
 ```bash
 #!/usr/bin/env bash
-# Fetches the drift web worker and its matching WASM SQLite build into web/.
+# Fetches the drift web worker and the matching WASM SQLite build into web/.
 #
-# Both assets come from the SAME drift release, so they cannot drift out of
-# step with each other or with the pubspec pin. DRIFT_VERSION must equal the
-# drift version in pubspec.yaml.
+# Both versions are READ FROM pubspec.lock rather than hardcoded, because the
+# two assets must match the *resolved* packages, not a version someone typed
+# here months ago. drift_worker.js must match `drift`; sqlite3.wasm must match
+# `sqlite3` — they come from two different repos and are versioned separately.
 set -euo pipefail
 
-DRIFT_VERSION="2.35.0"
-BASE="https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}"
-DEST="$(cd "$(dirname "$0")/.." && pwd)/web"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEST="$ROOT/web"
 
-for asset in drift_worker.js sqlite3.wasm; do
-  curl -fsSL -o "$DEST/$asset" "$BASE/$asset"
-  echo "  fetched $asset"
-done
+read_locked() {  # $1 = package name -> its resolved version
+  python3 - "$ROOT/pubspec.lock" "$1" <<'PY'
+import re, sys
+txt = open(sys.argv[1]).read()
+m = re.search(r'^  ' + re.escape(sys.argv[2]) + r':\n(?:.*\n)*?    version: "([^"]+)"', txt, re.M)
+if not m:
+    sys.exit(f'{sys.argv[2]} not found in pubspec.lock')
+print(m.group(1))
+PY
+}
+
+DRIFT_VERSION="$(read_locked drift)"
+SQLITE3_VERSION="$(read_locked sqlite3)"
+echo "drift $DRIFT_VERSION / sqlite3 $SQLITE3_VERSION (from pubspec.lock)"
+
+curl -fsSL -o "$DEST/drift_worker.js" \
+  "https://github.com/simolus3/drift/releases/download/drift-${DRIFT_VERSION}/drift_worker.js"
+curl -fsSL -o "$DEST/sqlite3.wasm" \
+  "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-${SQLITE3_VERSION}/sqlite3.wasm"
 
 echo "✅ drift web assets fetched into $DEST"
 ```
 
 Run: `chmod +x scripts/fetch_drift_web_assets.sh && ./scripts/fetch_drift_web_assets.sh`
-Expected: both files land in `web/`, non-empty.
+Expected: prints `drift 2.31.0 / sqlite3 2.9.3`, and both files land in `web/`,
+non-empty.
 
-Both URLs were verified to return HTTP 200 while this plan was written. Note
-the release ships `sqlite3mc.wasm` (multiple-ciphers) alongside `sqlite3.wasm` —
-we want the **plain** `sqlite3.wasm`; encryption at rest is explicitly out of
-scope (spec §2). If a URL 404s on a later drift version, find the asset on the
-`simolus3/drift` releases page and correct `DRIFT_VERSION`. Never substitute an
-unpinned "latest" URL.
+An earlier revision of this plan took both assets from a single `drift-2.35.0`
+release. That is wrong here twice over: we are pinned to drift **2.31.0**, whose
+release ships only `drift_worker.js` (the wasm asset first appears at
+`drift-2.34.2`), and the wasm must track `sqlite3`, not `drift`. Reading both
+from `pubspec.lock` makes the script correct by construction and keeps it
+correct after any future bump. `sqlite3-2.9.3` was verified to exist and ship
+`sqlite3.wasm`.
+
+Note the sqlite3 release also carries `sqlite3mc.wasm` (multiple-ciphers) — we
+want the **plain** `sqlite3.wasm`; encryption at rest is out of scope (spec §2).
+Never substitute an unpinned "latest" URL.
 
 - [ ] **Step 2: Confirm the assets are committed, not gitignored**
 
@@ -947,9 +951,18 @@ The database is per user (`search_<userId>.sqlite`, spec §3). This task gives i
 a lifecycle owner and nothing else — no indexing, no queries from the app.
 
 **Files:**
+- Modify: `pubspec.yaml` — add `drift_flutter: ^0.2.8`
 - Create: `lib/data/local/search/search_database_provider.dart`
 - Test: `test/data/local/search/search_database_provider_test.dart`
 - Modify: `lib/di/global/get_it_initializer.dart`
+
+> **`drift_flutter: ^0.2.8`, not 0.3.x.** This task is the first that needs
+> `driftDatabase()`, so drift_flutter is added here rather than in Task 1.
+> Version 0.3.0+ requires `sqlite3_flutter_libs: ^0.6.0+eol`, which conflicts
+> with the `^0.5.40` this project keeps (Task 2). 0.2.8 requires
+> `drift: ^2.30.0` (satisfied by our 2.31.0) and `sqlite3_flutter_libs: ^0.5.24`
+> (satisfied by 0.5.40). Run `flutter pub get` and confirm it resolves before
+> writing any code.
 
 **Interfaces:**
 - Consumes: `SearchDatabase` from Task 1
