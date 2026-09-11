@@ -65,7 +65,9 @@ slide 17). Encrypting the index at rest — out of scope by decision 2, and
 pointless while the SDK database beside it is plaintext (slide 15). Desktop:
 not a target, though Drift will work there where `openSqfliteDb` currently
 returns `null`, so desktop stops being *actively broken* as a side effect.
-Highlighting inside `formatted_body` HTML — see §7.3.
+
+Engine-produced spans cover **every** highlighting surface the app has; there is
+no HTML-rendered exception, because that path is dead code (§7.3).
 
 ---
 
@@ -326,18 +328,27 @@ Callers build `TextSpan`s from offsets and never see the sentinels.
 |--------|------|
 | `string_extension.dart:220 buildHighlightTextSpans` | Replaced by span-driven builder |
 | `string_extension.dart:277 substringToHighlight` | Deleted — `snippet()` does the ellipsis window |
-| `string_extension.dart:203 htmlHighlightText` | **Kept.** See below |
+| `string_extension.dart:203 htmlHighlightText` | **Deleted** — dead code, see below |
 | `widgets/highlight_text.dart:28` | Takes spans instead of a keyword |
 | `widgets/file_widget/base_file_tile_widget.dart:160` | Takes spans |
 | `pages/chat_search/chat_search_view.dart:275` | Uses `snippet()` output |
 | `pages/search/search.dart:79` | Uses `snippet()` output |
 
-**Scoped out:** FTS5 highlights the *indexed* column, which is `plaintextBody`.
-Messages rendered from `formatted_body` HTML cannot have engine spans mapped
-onto them without an offset mapping between the two representations, which is
-its own project. `htmlHighlightText` stays as-is for that path, with its
-existing folding limitation, and this is a known inconsistency rather than a
-regression — it is what ships today.
+**There is no HTML highlighting path to preserve.** `htmlHighlightText` has zero
+production call sites — `lib/utils/string_extension.dart:203` and six tests in
+`test/string_extension_test.dart`, nothing else. Search results render as plain
+text through `HighlightText`. It is deleted along with its tests in phase 6, and
+engine spans therefore cover every highlighting surface the app actually has.
+
+Recorded in case an HTML-rendered highlight is ever wanted: the mapping is
+tractable, not blocked. `plaintextBody` is not the sender-supplied `body`
+fallback — it is `HtmlToText.convert(formatted_body)` (`event.dart:319`), a
+deterministic local function of the HTML. FTS5 offsets can therefore be mapped
+back onto the source HTML by re-running that conversion (253 lines) with
+position tracking, on demand, for the handful of results actually on screen — so
+no offset map needs storing. Offsets derived that way land only inside text
+nodes, which makes the result strictly more correct than today's regex, whose
+tag-alternation exists precisely to avoid matching inside markup.
 
 ### 7.4 Deletions once the last caller is gone
 
@@ -376,6 +387,8 @@ requiring a re-scoring pass over server results against local corpus statistics.
   bundles the native libraries itself, is **phase 0** — it is a prerequisite,
   not a nice-to-have, and it touches the existing Matrix SDK sqflite setup too.
 - Add `drift` (2.35.0), `drift_flutter` (0.3.1), `drift_dev` (dev).
+- `matrix 7.2.2` is already present and supplies `HtmlToText` should §7.3's
+  HTML-offset mapping ever be needed.
 - `build_runner 2.10.5` is already pinned (`pubspec.yaml:247`), so codegen costs
   nothing new.
 - Dart SDK `>=3.10.0` and Flutter 3.38.9 satisfy all of the above.
