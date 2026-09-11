@@ -515,9 +515,11 @@ void main() {
     expect(ftsMatchQuery('   '), '');
   });
 
-  test('does not append a prefix star after trailing punctuation', () {
-    // "foo."* is invalid: the star must follow a token character.
-    expect(ftsMatchQuery('foo.'), '"foo."');
+  test('appends the prefix star regardless of trailing punctuation', () {
+    // The star binds to the last *token* inside the quoted phrase, not to the
+    // last character of the raw string, so trailing punctuation is harmless.
+    // Step 5 verifies this against a real database rather than by assertion.
+    expect(ftsMatchQuery('foo.'), '"foo."*');
   });
 }
 ```
@@ -546,11 +548,10 @@ String ftsMatchQuery(String needle, {bool prefix = true}) {
   final escaped = trimmed.replaceAll('"', '""');
   final phrase = '"$escaped"';
 
-  // A prefix star is only valid directly after a token character. Appending it
-  // after punctuation produces a syntax error, so drop it in that case.
-  if (!prefix) return phrase;
-  final endsInTokenChar = RegExp(r'[\p{L}\p{N}]$', unicode: true).hasMatch(trimmed);
-  return endsInTokenChar ? '$phrase*' : phrase;
+  // The prefix star binds to the last token inside the quoted phrase, not to
+  // the last character of the raw string, so it is safe after punctuation.
+  // Step 5 checks that empirically against a real database.
+  return prefix ? '$phrase*' : phrase;
 }
 ```
 
