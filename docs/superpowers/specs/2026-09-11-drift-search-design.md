@@ -448,111 +448,72 @@ requiring a re-scoring pass over server results against local corpus statistics.
 
 ### 9.1 Dependencies
 
-- **`sqlite3_flutter_libs` is EOL, but migrating off it is blocked, not
-  deferred.** Published `0.6.0+eol`, description: *"Not used anymore, update to
-  version 3.x of package:sqlite3 instead."* The repo pins `^0.5.40`
-  (`pubspec.yaml:226`). Adopting `sqlite3: ^3.x` was assumed to be phase 0 until
-  actually resolving `drift` against this repo's dependency graph showed it
-  cannot happen without touching unrelated code:
-  ```
-  riverpod_generator 3.0.0   requires analyzer >=7.0.0 <9.0.0
-  drift_dev 2.34.3+          requires analyzer ^13.0.0        → incompatible
-    ⇒ drift / drift_dev resolve to 2.31.0
-  drift 2.31.0               requires sqlite3 ^2.6.0          → resolved 2.9.3
-    ⇒ sqlite3 ^3.x would break drift itself
-  ```
-  `sqlite3: ^3.x` and `drift 2.31.0` cannot both be satisfied, so the migration
-  is **blocked on bumping `riverpod_generator` to 4.x** (which touches unrelated
-  generated code and is outside this plan's scope) — not a prerequisite this
-  plan can complete. `sqlite3_flutter_libs: ^0.5.40` stays until that bump
-  happens. What survives is a smoke test
-  (`test/utils/sqflite_ffi_smoke_test.dart`) that pins the sqflite/FFI
-  behaviour the Matrix SDK depends on, so a future dependency bump cannot break
-  it silently.
-- Add `drift` (2.31.0), `drift_flutter` (0.2.8), `drift_dev` (dev).
-- `matrix 7.2.2` is already present and supplies `HtmlToText` should §7.3's
-  HTML-offset mapping ever be needed.
-- `build_runner 2.10.5` is already pinned (`pubspec.yaml:247`), so codegen costs
-  nothing new.
-- Dart SDK `>=3.10.0` and Flutter 3.38.9 satisfy all of the above.
+**The `sqlite3_flutter_libs` EOL migration is blocked, not deferred.** It is
+published `0.6.0+eol` ("update to version 3.x of package:sqlite3 instead") and
+the repo pins `^0.5.40` (`pubspec.yaml:226`). Resolving drift against this
+repo's graph showed why `sqlite3: ^3.x` is unreachable:
+
+```
+riverpod_generator 3.0.0 → analyzer >=7.0.0 <9.0.0
+drift_dev 2.34.3+        → analyzer ^13.0.0          (no overlap)
+  ⇒ drift / drift_dev resolve to 2.31.0
+drift 2.31.0             → sqlite3 ^2.6.0            (resolved 2.9.3)
+  ⇒ sqlite3 ^3.x would break drift itself
+```
+
+So it is blocked on bumping `riverpod_generator` to 4.x, which touches
+unrelated generated code. `^0.5.40` stays until then;
+`test/utils/sqflite_ffi_smoke_test.dart` pins the sqflite/FFI behaviour the
+Matrix SDK depends on so a future bump cannot break it silently.
+
+Versions: `drift` 2.31.0, `drift_flutter` **0.2.8** (0.3.x requires the EOL
+package), `drift_dev` 2.31.0 (dev). `build_runner 2.10.5` and `matrix 7.2.2`
+are already present. Dart `>=3.10.0` / Flutter 3.38.9 satisfy all of it.
 
 ### 9.2 Web
 
-Drift on web runs sqlite3 compiled to WASM. Required:
+Drift on web runs sqlite3 compiled to WASM; `web/sqlite3.wasm` and
+`web/drift_worker.js` are committed, fetched by
+`scripts/fetch_drift_web_assets.sh` which reads both versions from
+`pubspec.lock`.
 
-- Ship `sqlite3.wasm` and `drift_worker.js` into `web/`. Verify the shipped
-  WASM build has **FTS5 compiled in** — this is the single assumption the whole
-  web story rests on, and it must be checked in phase 0, not discovered in
-  phase 3.
-- **Verified in phase 0 (Task 5).** Running the capability probe
-  (`integration_test_capability/search_fts5_web_test.dart`) against
-  `sqlite3-2.9.3`'s `sqlite3.wasm` through `flutter drive` + chromedriver
-  confirmed FTS5, `unicode61 remove_diacritics 2` folding, `highlight()`, and
-  `bm25()` all work, byte-for-byte identical to the native Android result.
-  This runtime probe is a **manual one-time check**, not a CI regression
-  test — headless `flutter drive` on this Flutter version hangs after the
-  test completes and needs a manual kill, which is not something to put in a
-  per-PR job. What *does* run per PR is a plain unit test
-  (`test/utils/search/web_wasm_fts5_asset_test.dart`) that inspects the
-  **committed** `sqlite3.wasm` binary's symbol table for the ASCII byte
-  sequences `fts5`, `unicode61`, `remove_diacritics`, `bm25`, `highlight`,
-  and `snippet`. That guards against the asset silently losing FTS5 in a
-  future dependency bump; it does not re-prove runtime behaviour, which stays
-  the job of the manual probe above.
-- Storage backend: OPFS where available, IndexedDB fallback. Drift negotiates
-  this; the fallback is materially slower and that difference should be measured,
-  not assumed.
-  **Measured in phase 0 (Task 5):** in this deployment (Chrome
-  152.0.7977.64, headless, `flutter drive`-served on `localhost`), drift
-  chose `WasmStorageImplementation.sharedIndexedDb` — **not OPFS** — with
-  `missingFeatures` reported as `dedicatedWorkersInSharedWorkers` and
-  `sharedArrayBuffers`. OPFS's fast path needs `sharedArrayBuffers`, which
-  browsers gate behind cross-origin isolation (COOP/COEP response headers);
-  this deployment does not set them. Whether the production web deployment
-  sets those headers — and therefore whether real users get OPFS or the slow
-  fallback — is unconfirmed and carries into a later phase.
-  **Throughput measured in phase 0 (Task 6), on desktop headless Chrome
-  only** (this development machine; see below for what that does and does
-  not tell us), against the only backend reachable here (`sharedIndexedDb` —
-  there is no OPFS to contrast against in this deployment; see §10).
-  5000-row insert (single `db.batch`): **538ms**. 50-query FTS5 MATCH +
-  `bm25()` ORDER BY + LIMIT 20 loop against those 5000 rows: **mean 7.23ms,
-  p95 8.0ms** (computed by nearest-rank over the 50 per-query timings; the
-  slowest single query was an outlier at 36.1ms, the rest clustered
-  6.1–8.5ms). Measured via `flutter drive -d chrome --headless` in **debug
-  mode** (release-mode `flutter drive` was not attempted), so this figure is
-  pessimistic relative to what a release build would show. The query corpus
-  is **100%-selectivity by construction**: every one of the 5000 rows
-  contains the search term ("Équipe"), so `MATCH` hits and `bm25()` scores
-  the entire corpus before `LIMIT 20` trims it — a worst case for matching
-  cost, not a typical-traffic number, and therefore pessimistic in this
-  respect too. Against spec §11's gate — p95 under 10ms at 5000 documents —
-  **8.0ms meets it on this desktop measurement**, on the slow backend, in a
-  debug build, against a worst-case-selectivity corpus.
-  **What this does not establish: mobile web.** The backend classification
-  (`sharedIndexedDb`, no OPFS) holds for every web client here, since it
-  follows from missing COOP/COEP headers rather than from any per-device
-  capability — no client gets those headers, so no client gets OPFS. But the
-  *performance* number is desktop-Chrome-on-this-machine only. Mobile Chrome
-  runs different hardware and a different V8/IndexedDB implementation; iOS
-  Safari's IndexedDB implementation diverges materially from Chromium's.
-  With only 20% headroom against the gate (8.0ms vs. the 10ms limit) and an
-  observed single-query outlier at 36.1ms — 3.6× the gate — there is no basis
-  in this measurement to conclude the gate holds on mobile web. That remains
-  unmeasured; see §10 and §11. Full methodology and raw output in the Task 6
-  report.
-- Safari's OPFS is worker-only. Confirm against the browser matrix the web E2E
-  suite already covers.
-- This is a *second* storage engine on web alongside the SDK's IndexedDB.
-  Expected, but it is new payload weight on first load.
+**FTS5 confirmed present (Task 5)** — `unicode61 remove_diacritics 2` folding,
+`highlight()` and `bm25()` all work in the browser, byte-for-byte identical to
+the native Android result. That runtime probe
+(`integration_test_capability/search_fts5_web_test.dart`) is a **manual
+one-time check**: headless `flutter drive` hangs after completion on this
+Flutter version and needs a manual kill, so it does not belong in a per-PR job.
+What runs per PR is `test/utils/search/web_wasm_fts5_asset_test.dart`, which
+inspects the committed wasm's symbol table for `fts5`, `unicode61`,
+`remove_diacritics`, `bm25`, `highlight`, `snippet`. That guards against the
+asset silently losing FTS5 in a dependency bump; it does not re-prove runtime
+behaviour.
+
+**Storage backend is `sharedIndexedDb`, not OPFS.** `missingFeatures` reports
+`dedicatedWorkersInSharedWorkers` and `sharedArrayBuffers`; OPFS's fast path
+needs the latter, which browsers gate behind cross-origin isolation
+(COOP/COEP headers) that this deployment does not set. This follows from
+headers, not per-device capability, so it holds for **every** web client.
+
+**Throughput (Task 6), desktop headless Chrome only:** 5000-row insert 538ms;
+50-query MATCH + `bm25()` + LIMIT 20 loop giving mean 7.23ms, **p95 8.0ms**
+(nearest-rank; one outlier at 36.1ms, rest 6.1–8.5ms). Debug build and a
+100%-selectivity corpus, so pessimistic on both counts. That **meets** §11's
+10ms p95 gate on that configuration.
+
+**It does not establish mobile web.** The backend classification generalises;
+the performance number does not. Mobile Chrome and iOS Safari differ in
+hardware and IndexedDB implementation, and with 20% headroom plus a 3.6×-gate
+outlier there is no basis to extrapolate. See §10 and §11.
+
+Safari's OPFS is worker-only, should COOP/COEP ever be added. Note this is a
+*second* storage engine on web beside the SDK's IndexedDB — new first-load
+payload weight.
 
 ### 9.3 CI
 
-The web E2E workflow runs on PR creation (`c406d68aa`). The new `web/` assets
-must be present for those builds, so the asset copy step belongs in the build,
-not in a developer's local setup.
-
----
+The asset fetch runs in the `widget_test` job before `flutter test`, so builds
+do not depend on a developer having run the script locally.
 
 ## 10. Risks
 
