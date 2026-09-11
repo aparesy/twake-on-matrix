@@ -65,7 +65,7 @@ void main() {
     final marked = rows.single.read<String>('marked');
     // ignore: avoid_print
     print('highlight() output: ${marked.codeUnits}');
-    const expectedMarked = 'Bonjour Équipe';
+    const expectedMarked = 'Bonjour \u0002Équipe\u0003';
     expect(marked, equals(expectedMarked));
 
     final score = rows.single.read<double>('score');

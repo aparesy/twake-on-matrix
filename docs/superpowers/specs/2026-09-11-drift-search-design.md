@@ -458,9 +458,33 @@ Drift on web runs sqlite3 compiled to WASM. Required:
   WASM build has **FTS5 compiled in** — this is the single assumption the whole
   web story rests on, and it must be checked in phase 0, not discovered in
   phase 3.
+- **Verified in phase 0 (Task 5).** Running the capability probe
+  (`integration_test_capability/search_fts5_web_test.dart`) against
+  `sqlite3-2.9.3`'s `sqlite3.wasm` through `flutter drive` + chromedriver
+  confirmed FTS5, `unicode61 remove_diacritics 2` folding, `highlight()`, and
+  `bm25()` all work, byte-for-byte identical to the native Android result.
+  This runtime probe is a **manual one-time check**, not a CI regression
+  test — headless `flutter drive` on this Flutter version hangs after the
+  test completes and needs a manual kill, which is not something to put in a
+  per-PR job. What *does* run per PR is a plain unit test
+  (`test/utils/search/web_wasm_fts5_asset_test.dart`) that inspects the
+  **committed** `sqlite3.wasm` binary's symbol table for the ASCII byte
+  sequences `fts5`, `unicode61`, `remove_diacritics`, `bm25`, `highlight`,
+  and `snippet`. That guards against the asset silently losing FTS5 in a
+  future dependency bump; it does not re-prove runtime behaviour, which stays
+  the job of the manual probe above.
 - Storage backend: OPFS where available, IndexedDB fallback. Drift negotiates
   this; the fallback is materially slower and that difference should be measured,
   not assumed.
+  **Measured in phase 0 (Task 5):** in this deployment (Chrome
+  152.0.7977.64, headless, `flutter drive`-served on `localhost`), drift
+  chose `WasmStorageImplementation.sharedIndexedDb` — **not OPFS** — with
+  `missingFeatures` reported as `dedicatedWorkersInSharedWorkers` and
+  `sharedArrayBuffers`. OPFS's fast path needs `sharedArrayBuffers`, which
+  browsers gate behind cross-origin isolation (COOP/COEP response headers);
+  this deployment does not set them. Whether the production web deployment
+  sets those headers — and therefore whether real users get OPFS or the slow
+  fallback — is unconfirmed and carries into a later phase.
 - Safari's OPFS is worker-only. Confirm against the browser matrix the web E2E
   suite already covers.
 - This is a *second* storage engine on web alongside the SDK's IndexedDB.

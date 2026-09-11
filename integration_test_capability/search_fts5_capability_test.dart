@@ -45,11 +45,11 @@ void main() {
 
     expect(rows, hasLength(1), reason: 'FTS5 missing or diacritics not folded');
 
-    // The brief only checks `contains('')`, which would still pass if
-    // highlight() put the start marker in the wrong place or dropped the
-    // closing marker entirely. Assert the full expected string instead: the
-    // matched token ("Équipe") wrapped exactly in U+0002 / U+0003, with the
-    // rest of the body untouched.
+    // The brief only checks `contains(START_SENTINEL)`, which would still
+    // pass if highlight() put the start marker in the wrong place or dropped
+    // the closing marker entirely. Assert the full expected string instead:
+    // the matched token ("Équipe") wrapped exactly in U+0002 / U+0003, with
+    // the rest of the body untouched.
     const expectedMarked = 'Bonjour \u0002Équipe\u0003';
     final marked = rows.single.read<String>('marked');
     // ignore: avoid_print
