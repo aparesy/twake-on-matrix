@@ -194,6 +194,20 @@ migration strategy for any breaking change is *drop and rebuild*, not a data
 migration. This is a deliberate, load-bearing simplification: it means schema
 changes are cheap forever, at the cost of one backfill after an upgrade.
 
+### 4.4 Query escaping
+
+FTS5 parses its `MATCH` argument as a query language, so a raw user needle
+containing `:`, `-`, `*`, `^`, `"`, `(`, `)`, or a bare `OR` / `NOT` / `NEAR`
+either throws or silently means something the user did not type. The lunr
+experiment hit the same class of problem and worked around it by constructing
+clauses programmatically instead of passing the needle to a parser.
+
+One helper, `ftsMatchQuery(String needle, {bool prefix = true})`, owns this:
+wrap the needle in double quotes so it is a single literal phrase, double any
+inner quote, and append `*` for prefix matching only when the needle ends in a
+token character — `"foo."*` is a syntax error. **Every** query built from user
+input goes through it; no call site passes a raw needle to `MATCH`.
+
 ---
 
 ## 5. The indexer
@@ -264,11 +278,25 @@ these is a place where getting it wrong leaks plaintext or serves stale results.
 | Login / account switch | Open `search_<userId>.sqlite`; start indexer; backfill if empty |
 | Logout | Close, then **delete the file** |
 | Account removal | Same as logout |
-| `clearCache()` | Wipe all tables and re-backfill. The SDK clears its events; an index that outlives them serves results the app can no longer open — slide 15's point |
+| SDK-initiated `clearCache()` | Wipe all tables and re-backfill. The SDK clears its events; an index that outlives them serves results the app can no longer open — slide 15's point |
 | App background | Flush the write queue |
 
-`clearCache()` is the one most easily missed: it is a support instruction users
-are told to run, and an index that survives it is worse than no index.
+Two corrections to what an earlier revision of this section assumed, both
+verified against the code:
+
+- **The app never calls `client.clearCache()`.** `grep -rn "clearCache" lib/`
+  finds only l10n strings and the settings screen, whose "Clear cache" action
+  (`settings_data_and_storage.dart:112 _clearCacheDir`) deletes
+  `getTemporaryDirectory()` and nothing else. It touches neither the SDK
+  database nor ours, so it needs no wiring. The `clearCache()` row above remains
+  because the **SDK** can invoke it internally — confirm which paths do before
+  implementing, and if none do, delete the row rather than writing defensive
+  code for an event that cannot happen.
+- **Logout is two symmetrical methods**, `_logoutActionsOnMobile` and
+  `_logoutActions` in `lib/pages/settings_dashboard/settings/settings.dart:118`
+  and `:139`. Both wrap a `Future.wait([...])` in `try`/`catch`; the second also
+  has a `finally`. Index deletion must go in a `finally` in both, so a failing
+  `client.logout()` cannot leave decrypted message bodies on disk.
 
 ---
 
