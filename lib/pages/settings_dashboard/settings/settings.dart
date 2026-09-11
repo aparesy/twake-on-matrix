@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluffychat/config/app_config.dart';
 
+import 'package:fluffychat/data/local/search/search_database_provider.dart';
 import 'package:fluffychat/di/global/get_it_initializer.dart';
 import 'package:fluffychat/domain/model/extensions/common_settings/common_settings_extensions.dart';
 import 'package:fluffychat/domain/model/extensions/homeserver_summary_extensions.dart';
@@ -118,11 +119,13 @@ class SettingsController extends State<Settings> with ConnectPageMixin {
   Future<void> _logoutActionsOnMobile() async {
     await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () async {
+        // Captured before logout: `matrix.client.userID` is null afterwards,
+        // and a null id would silently skip the search-index deletion below.
+        final userId = matrix.client.userID;
         try {
           if (matrix.backgroundPush != null) {
             await matrix.backgroundPush!.removeCurrentPusher();
           }
-          final userId = matrix.client.userID;
           await Future.wait([
             matrix.client.logout(),
             _deleteTomConfigurations(matrix.client),
@@ -131,19 +134,35 @@ class SettingsController extends State<Settings> with ConnectPageMixin {
           ]);
         } catch (e) {
           Logs().e('SettingsController()::_logoutActionsOnMobile - error: $e');
+        } finally {
+          await _deleteSearchIndex(userId);
         }
       },
     );
   }
 
+  /// Removes this account's search index. In a `finally` because
+  /// `client.logout()` is expected to throw (the surrounding `catch` exists for
+  /// that), and a failed logout must not leave decrypted message bodies on
+  /// disk. Never rethrows: teardown failing is not a reason to break logout.
+  Future<void> _deleteSearchIndex(String? userId) async {
+    if (userId == null) return;
+    try {
+      await getIt.get<SearchDatabaseProvider>().deleteFor(userId);
+    } catch (e) {
+      Logs().e('SettingsController()::_deleteSearchIndex - error: $e');
+    }
+  }
+
   Future<void> _logoutActions() async {
     await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () async {
+        // See _logoutActionsOnMobile: captured before logout nulls it.
+        final userId = matrix.client.userID;
         try {
           if (matrix.backgroundPush != null) {
             await matrix.backgroundPush!.removeCurrentPusher();
           }
-          final userId = matrix.client.userID;
           await Future.wait([
             matrix.client.logout(),
             _deleteTomConfigurations(matrix.client),
@@ -153,6 +172,9 @@ class SettingsController extends State<Settings> with ConnectPageMixin {
         } catch (e) {
           Logs().e('SettingsController()::_logoutActions - error: $e');
         } finally {
+          // Deliberately first: the SSO branch below can `return` out of this
+          // finally, which would skip anything placed after it.
+          await _deleteSearchIndex(userId);
           try {
             await tryLogoutSso(context);
           } catch (e) {
