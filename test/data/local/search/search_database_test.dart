@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fluffychat/data/local/search/fts_query.dart';
 import 'package:fluffychat/data/local/search/search_database.dart';
 
 void main() {
@@ -210,4 +211,72 @@ void main() {
     expect(await hits('bob'), 1);
     expect(await hits('33123456789'), 1);
   });
+
+  test('a needle full of FTS5 operators does not throw', () async {
+    await insertMessage(r'$a', 'ticket a:b NOT c++ done');
+    Future<List<String>> raw(String q) async {
+      final rows = await db.customSelect(
+        'SELECT m.event_id AS event_id FROM messages_fts '
+        'JOIN messages m ON m.rowid = messages_fts.rowid '
+        'WHERE messages_fts MATCH ?',
+        variables: [Variable<String>(q)],
+      ).get();
+      return rows.map((r) => r.read<String>('event_id')).toList();
+    }
+
+    expect(await raw(ftsMatchQuery('a:b')), [r'$a']);
+    expect(await raw(ftsMatchQuery('c++')), [r'$a']);
+  });
+
+  // Extends the nasty-needle set above to empirically settle whether the
+  // always-append-a-prefix-star design (no guard on the needle's trailing
+  // character) is actually safe against a real FTS5 engine. If any of these
+  // threw a MATCH syntax error, ftsMatchQuery would need a guard suppressing
+  // the star after non-alphanumeric trailing content; none did, so the
+  // always-append design stands as implemented.
+  test(
+    'trailing punctuation, quotes, and bare FTS5 syntax characters do not '
+    'throw when starred',
+    () async {
+      Future<List<String>> raw(String q) async {
+        final rows = await db.customSelect(
+          'SELECT m.event_id AS event_id FROM messages_fts '
+          'JOIN messages m ON m.rowid = messages_fts.rowid '
+          'WHERE messages_fts MATCH ?',
+          variables: [Variable<String>(q)],
+        ).get();
+        return rows.map((r) => r.read<String>('event_id')).toList();
+      }
+
+      // "foo." — trailing period.
+      await insertMessage(r'$foo', 'foo. bar');
+      expect(await raw(ftsMatchQuery('foo.')), [r'$foo']);
+
+      // "a-b" — FTS5 treats a bare hyphen as a NOT-prefix column operator
+      // outside quotes; inside the quoted phrase it is just punctuation the
+      // tokenizer discards.
+      await insertMessage(r'$ab', 'a-b combo');
+      expect(await raw(ftsMatchQuery('a-b')), [r'$ab']);
+
+      // '"quoted"' — the needle itself carries quotes, which get doubled by
+      // escaping and then wrapped in the outer quoted phrase.
+      await insertMessage(r'$q', 'a quoted word here');
+      expect(await raw(ftsMatchQuery('"quoted"')), [r'$q']);
+
+      // "NEAR" — an FTS5 keyword operator outside quotes; harmless inside one.
+      await insertMessage(r'$near', 'NEAR the edge');
+      expect(await raw(ftsMatchQuery('NEAR')), [r'$near']);
+
+      // "*" — a bare FTS5 prefix-operator character with nothing else. The
+      // tokenizer strips it entirely, leaving an empty quoted phrase; this
+      // does not throw, it simply matches nothing.
+      await insertMessage(r'$star', 'a star character');
+      expect(await raw(ftsMatchQuery('*')), isEmpty);
+
+      // "^" — a bare FTS5 initial-token operator character. Same shape as
+      // "*": tokenizes to nothing, matches nothing, does not throw.
+      await insertMessage(r'$caret', 'a caret character');
+      expect(await raw(ftsMatchQuery('^')), isEmpty);
+    },
+  );
 }
