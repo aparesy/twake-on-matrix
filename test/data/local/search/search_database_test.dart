@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluffychat/data/local/search/fts_query.dart';
@@ -224,8 +224,8 @@ void main() {
       return rows.map((r) => r.read<String>('event_id')).toList();
     }
 
-    expect(await raw(ftsMatchQuery('a:b')), [r'$a']);
-    expect(await raw(ftsMatchQuery('c++')), [r'$a']);
+    expect(await raw(ftsMatchQuery('a:b')!), [r'$a']);
+    expect(await raw(ftsMatchQuery('c++')!), [r'$a']);
   });
 
   // Extends the nasty-needle set above to empirically settle whether the
@@ -250,33 +250,95 @@ void main() {
 
       // "foo." — trailing period.
       await insertMessage(r'$foo', 'foo. bar');
-      expect(await raw(ftsMatchQuery('foo.')), [r'$foo']);
+      expect(await raw(ftsMatchQuery('foo.')!), [r'$foo']);
 
       // "a-b" — FTS5 treats a bare hyphen as a NOT-prefix column operator
       // outside quotes; inside the quoted phrase it is just punctuation the
       // tokenizer discards.
       await insertMessage(r'$ab', 'a-b combo');
-      expect(await raw(ftsMatchQuery('a-b')), [r'$ab']);
+      expect(await raw(ftsMatchQuery('a-b')!), [r'$ab']);
 
       // '"quoted"' — the needle itself carries quotes, which get doubled by
       // escaping and then wrapped in the outer quoted phrase.
       await insertMessage(r'$q', 'a quoted word here');
-      expect(await raw(ftsMatchQuery('"quoted"')), [r'$q']);
+      expect(await raw(ftsMatchQuery('"quoted"')!), [r'$q']);
 
       // "NEAR" — an FTS5 keyword operator outside quotes; harmless inside one.
       await insertMessage(r'$near', 'NEAR the edge');
-      expect(await raw(ftsMatchQuery('NEAR')), [r'$near']);
+      expect(await raw(ftsMatchQuery('NEAR')!), [r'$near']);
 
       // "*" — a bare FTS5 prefix-operator character with nothing else. The
       // tokenizer strips it entirely, leaving an empty quoted phrase; this
       // does not throw, it simply matches nothing.
       await insertMessage(r'$star', 'a star character');
-      expect(await raw(ftsMatchQuery('*')), isEmpty);
+      expect(await raw(ftsMatchQuery('*')!), isEmpty);
 
       // "^" — a bare FTS5 initial-token operator character. Same shape as
       // "*": tokenizes to nothing, matches nothing, does not throw.
       await insertMessage(r'$caret', 'a caret character');
-      expect(await raw(ftsMatchQuery('^')), isEmpty);
+      expect(await raw(ftsMatchQuery('^')!), isEmpty);
+    },
+  );
+
+  test('a needle containing a NUL byte does not throw (fix round 1)', () async {
+    // A NUL byte survives as a well-formed Dart string character but
+    // truncates at the sqlite3 FFI boundary: the pre-fix helper produced
+    // '"foo\x00bar"*', which SQLite saw as the unterminated string '"foo,
+    // throwing SqliteException(1): unterminated string. ftsMatchQuery now
+    // strips NUL bytes before escaping, so this must complete and match
+    // normally.
+    await insertMessage(r'$a', 'foobar record');
+    final q = ftsMatchQuery('foo\u0000bar');
+    expect(q, '"foobar"*');
+
+    final rows = await db.customSelect(
+      'SELECT m.event_id AS event_id FROM messages_fts '
+      'JOIN messages m ON m.rowid = messages_fts.rowid '
+      'WHERE messages_fts MATCH ?',
+      variables: [Variable<String>(q!)],
+    ).get();
+    expect(rows.map((r) => r.read<String>('event_id')).toList(), [r'$a']);
+  });
+
+  test('a blank needle returns null, never a MATCH-able string', () async {
+    // MATCH '' throws "fts5: syntax error near """" on a real engine, so the
+    // helper must never hand back a string for a blank needle. Confirming
+    // here (rather than only in fts_query_test.dart) that null is what
+    // callers actually get back before it would reach a real MATCH.
+    expect(ftsMatchQuery(''), isNull);
+    expect(ftsMatchQuery('   '), isNull);
+  });
+
+  test(
+    'prefix: false performs an exact-token match, not a prefix search',
+    () async {
+      await insertMessage(r'$a', 'hello world');
+
+      // Without the prefix star, "hel" must NOT match a row containing only
+      // "hello" — no prefix expansion happens.
+      final exact = ftsMatchQuery('hel', prefix: false)!;
+      final exactRows = await db.customSelect(
+        'SELECT m.event_id AS event_id FROM messages_fts '
+        'JOIN messages m ON m.rowid = messages_fts.rowid '
+        'WHERE messages_fts MATCH ?',
+        variables: [Variable<String>(exact)],
+      ).get();
+      expect(exactRows, isEmpty);
+
+      // The same needle with the default prefix: true does match, as a
+      // contrasting sanity check that the exact-match test above is actually
+      // exercising the prefix flag and not some other failure.
+      final withPrefix = ftsMatchQuery('hel')!;
+      final prefixRows = await db.customSelect(
+        'SELECT m.event_id AS event_id FROM messages_fts '
+        'JOIN messages m ON m.rowid = messages_fts.rowid '
+        'WHERE messages_fts MATCH ?',
+        variables: [Variable<String>(withPrefix)],
+      ).get();
+      expect(
+        prefixRows.map((r) => r.read<String>('event_id')).toList(),
+        [r'$a'],
+      );
     },
   );
 }

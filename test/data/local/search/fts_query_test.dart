@@ -21,9 +21,9 @@ void main() {
     expect(ftsMatchQuery('c++'), '"c++"*');
   });
 
-  test('returns an empty string for a blank needle', () {
-    expect(ftsMatchQuery(''), '');
-    expect(ftsMatchQuery('   '), '');
+  test('returns null for a blank needle', () {
+    expect(ftsMatchQuery(''), isNull);
+    expect(ftsMatchQuery('   '), isNull);
   });
 
   test('appends the prefix star regardless of trailing punctuation', () {
@@ -31,5 +31,27 @@ void main() {
     // last character of the raw string, so trailing punctuation is harmless.
     // Step 5 verifies this against a real database rather than by assertion.
     expect(ftsMatchQuery('foo.'), '"foo."*');
+  });
+
+  test('strips NUL bytes (U+0000) before escaping', () {
+    // A NUL byte is a well-formed Dart string character but truncates at the
+    // sqlite3 FFI boundary, turning a well-formed quoted phrase into an
+    // unterminated string and throwing a MATCH syntax error. See
+    // search_database_test.dart for the real-database proof.
+    expect(ftsMatchQuery('foo\u0000bar'), '"foobar"*');
+  });
+
+  test('returns null when the needle is made entirely of NUL bytes', () {
+    expect(ftsMatchQuery('\u0000\u0000'), isNull);
+  });
+
+  test('keeps other C0 control characters, including tab and newline', () {
+    // Verified empirically against a real FTS5 table (see
+    // search_database_test.dart / task-3-report.md) that every C0 control
+    // character except NUL (U+0000) passes through MATCH without error, so
+    // only NUL is stripped here.
+    expect(ftsMatchQuery('foo\tbar'), '"foo\tbar"*');
+    expect(ftsMatchQuery('foo\nbar'), '"foo\nbar"*');
+    expect(ftsMatchQuery('foobar'), '"foobar"*');
   });
 }
